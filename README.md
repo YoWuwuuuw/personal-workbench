@@ -2,18 +2,21 @@
 
 A single-file, offline-first workbench for tasks, notes and projects — open `index.html` in Chrome, pick a folder, and everything is saved as plain JSON + CSV on your own disk.
 
-一个**单文件**的个人办公工作台：任务、灵感速记、项目跟踪都在一个页面里。双击 `index.html` 打开，数据存成本地 JSON 与 CSV，不联服务器、不需要安装。
+一个**单文件**的个人办公工作台：任务、灵感速记、项目跟踪都在一个页面里；v1.1 起还能把待办开成卡包，抽出下一件要做的事。双击 `index.html` 打开，数据存成本地 JSON 与 CSV，不联服务器、不需要安装。
 
 ![杏仁看板](docs/screenshots/almond-light.png)
 
+> **v1.1 · 待办抽卡**：山川志 / 星穹 / 朱砂 / 琉璃 四套卡包外观，卡面随 R → UR 递进。下载 [personal-workbench.html](https://github.com/YoWuwuuuw/personal-workbench/releases/download/v1.1/personal-workbench.html)，或直接双击 `index.html` 用 `?gacha-demo` 试玩。
+
 ## 特性
 
+- **待办抽卡（v1.1 主推）**：从未完成任务里抽一包，翻牌选出下一件要做的事。山川志、星穹、朱砂、琉璃四套外观，封包 / 卡背 / 光效 / 粒子随外观变化；卡面随 R → SR → SSR → UR 递进，开包后也能随时切换。
 - **单文件页面**：`index.html` 一个文件搞定界面与逻辑，双击即可用，断网也能用。
 - **本地优先**：数据通过 File System Access API 写入你选择的目录，`workbench.json` 是唯一真相，另自动生成三个 CSV 便于 Excel 处理。
+- **导出备份只读**：导出不会改写 `workbench.json`；过期标签页下载磁盘已保存版，本页有草稿时可选「磁盘已保存版 / 本页草稿」，不静默覆盖。
 - **六套皮肤 × 明暗**：Notion、Claude、石印 Litho、杏仁看板、朱墨头版、琉璃晴 Glassy；其中杏仁看板是项目看板版式，朱墨头版把当天最重要的事放大成头版，琉璃晴 Glassy 采用晴空薄荷渐变、磨砂琉璃文件夹收纳展开、多列任务卡片、交互式完成率饼图与治愈时间线。
 - **手感细节**：litho 皮肤支持把任务拖到「今天 / 明天」或另一行，直接改日期和顺序，带吸附回弹；所有动效尊重 `prefers-reduced-motion`。
 - **行内编辑与撤销**：双击标题直接改；删除、清空、批量顺延后有 6 秒撤销窗口。
-- **待办抽卡**：从未完成任务里抽一包，翻牌选出下一件要做的事。可选山川志、星穹、朱砂和琉璃四套外观，开包后也能随时切换。
 - **零依赖**：没有 npm 包、没有构建步骤、没有后台进程。
 
 ## 快速开始
