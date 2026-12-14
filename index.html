@@ -3521,7 +3521,6 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 .gacha-bar h1 svg,.gacha-head h2 svg{width:25px;height:25px;color:var(--accent);stroke-width:1.6}
 .gacha-bar small,.gacha-head small,.gacha-hint,.gacha-tally{font-size:13px;color:var(--text-3)}
 .gacha-tools{margin-left:auto;justify-self:end;gap:6px;flex-shrink:0}
-.gacha-help{width:36px;padding:0;color:var(--text-3)}
 .gacha-themes{
   justify-self:center;display:flex;align-items:center;gap:3px;
   color:var(--text-2);font-size:13px;white-space:nowrap
@@ -3553,7 +3552,8 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   padding:0 12px;color:var(--text-2);font-size:14px;font-weight:550;border-radius:var(--radius-sm);
   transition:background .16s,color .16s,box-shadow .16s
 }
-.gacha-link:hover,.gacha-filter:hover{color:var(--accent-deep);background:var(--accent-soft)}
+.gacha-link.gacha-help{width:36px;padding:0;color:var(--text-3)}
+.gacha-link:hover,.gacha-filter:hover,.gacha-link.gacha-help:hover{color:var(--accent-deep);background:var(--accent-soft)}
 .gacha-link svg{width:18px;height:18px;stroke-width:1.7}
 .gacha-tools .gacha-link:last-child{border-left:1px solid var(--line-soft);border-radius:0;margin-left:6px}
 .gacha-tools .gacha-link:last-child svg{width:22px;height:22px}
@@ -3838,7 +3838,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 .gacha-ranks-lead b{color:var(--accent-deep);font-weight:700}
 .gacha-ranks-formula{
   margin:0;padding:10px 14px;border-radius:var(--radius-sm);background:var(--surface-2,var(--bg-2));
-  border:1px solid var(--line-soft);color:var(--text);font:600 13px/1.5 var(--font-mono,ui-monospace,monospace);text-align:center
+  border:1px solid var(--line-soft);color:var(--text);font:600 13px/1.5 ui-monospace,monospace;text-align:center
 }
 .gacha-ranks-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .gacha-ranks-list li{
@@ -3853,7 +3853,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 .gacha-ranks-tag[data-rank=SR]{--metal:#719d9b}
 .gacha-ranks-tag[data-rank=SSR]{--metal:#a48baf}
 .gacha-ranks-tag[data-rank=UR]{background:linear-gradient(120deg,#b47e28,#ffe998,#c9892a,#ffdc72)}
-.gacha-ranks-range{font:600 12.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--text);white-space:nowrap}
+.gacha-ranks-range{font:600 12.5px/1.3 ui-monospace,monospace;color:var(--text);white-space:nowrap}
 .gacha-ranks-note{margin:0;font-size:12.5px;color:var(--text-3)}
 .gacha-detail{width:auto;overflow:visible;background:transparent;box-shadow:none;color:white}
 .gacha-zoom{width:min(82vw,48dvh,450px);margin:auto;touch-action:none}
@@ -3901,8 +3901,8 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   .gacha-bar h1,[data-skin="vermilion"] .gacha-bar h1,.gacha-head h2{font-size:18px;gap:5px}
   .gacha-bar h1 svg,.gacha-head h2 svg{display:none}
   .gacha-tools{gap:0}
-  .gacha-help{width:32px;padding:0}
   .gacha-link{padding:0 7px;gap:4px;font-size:13px}
+  .gacha-link.gacha-help{width:32px;padding:0}
   .gacha-ranks-list li{grid-template-columns:44px 104px 1fr;gap:8px;font-size:12.5px}
   .gacha-tools .gacha-link:last-child{margin-left:0}
   .gacha-tools .gacha-audio span,.gacha-head small{display:none}
@@ -3919,6 +3919,10 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   .gacha-slot[data-up] .gacha-project,.gacha-slot[data-up] .gacha-reason,.gacha-slot[data-up] .gacha-meta{font-size:6.2cqw}
   .gacha-slot[data-up] .gacha-title{-webkit-line-clamp:2;font-size:9cqw}
   .gacha-slot .gacha-mark{width:31%}
+}
+@media(max-width:380px){
+  .gacha-ranks-list li{grid-template-columns:44px 1fr;gap:4px 10px}
+  .gacha-ranks-list li>span:last-child{grid-column:1 / -1}
 }
 @media(prefers-reduced-motion:reduce){
   .gacha-stage *,.gacha-sheet *{transition:none!important;animation:none!important}
@@ -7937,7 +7941,7 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
       const u=71*k+j*31, v=(rare?196:tier===0?222:213)+j*(rare?22:31)+17*Math.sin(k+scene);
       const fill=tier===0?'#b85840':rare?['#d84522','#a82315','#73100d'][j]:j?'#861714':'#c43a1f';
       disc(u,v,51,fill);
-      const step=tier===0?14:5;
+      const step=tier===0?20:5;
       for(let cr=11;cr<=51;cr+=step) disc(u,v,cr,cr===51?(tier===0?'#e2c091':gold):(tier===0?'#f5d7a844':'#ffcf7b88'),cr===51?(tier===0?1.1:2):.85);
     }
     layer('gacha-pines');
