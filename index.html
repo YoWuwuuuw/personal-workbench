@@ -3498,6 +3498,330 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{
   .item,.proj,.note,.stat,.frow,.blk{break-inside:avoid}
 }
 
+/* ================= 抽卡 · 工作台与封包 ================= */
+html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
+.gacha-stage,.gacha-sheet{
+  position:fixed;inset:0;margin:auto;padding:0;border:none;max-width:none;max-height:none;
+  color:var(--text);background:var(--bg);overscroll-behavior:contain;font-variant-numeric:tabular-nums
+}
+.gacha-stage{width:100%;height:100%;overflow:auto;background:inherit;isolation:isolate}
+.gacha-stage::backdrop{background:var(--bg)}
+.gacha-stage[open]{display:grid;grid-template-rows:auto auto 1fr auto}
+.gacha-stage button:focus-visible,.gacha-sheet button:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.gacha-bar,.gacha-tools,.gacha-filters,.gacha-group,.gacha-actions,.gacha-head{
+  display:flex;align-items:center;gap:12px
+}
+.gacha-bar{
+  margin:0 clamp(18px,4vw,76px);border-bottom:1px solid var(--line-soft);
+  padding:clamp(12px,2.5vh,28px) 0;gap:18px
+}
+.gacha-bar h1,.gacha-head h2{display:flex;align-items:center;gap:10px;font:700 24px/1.3 var(--font-head);margin:0}
+.gacha-bar h1 svg,.gacha-head h2 svg{width:25px;height:25px;color:var(--accent);stroke-width:1.6}
+.gacha-bar small,.gacha-head small,.gacha-hint,.gacha-tally{font-size:13px;color:var(--text-3)}
+.gacha-tools{margin-left:auto;gap:8px}
+.gacha-link,.gacha-filter{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;
+  padding:0 12px;color:var(--text-2);font-size:14px;font-weight:550;border-radius:var(--radius-sm);
+  transition:background .16s,color .16s,box-shadow .16s
+}
+.gacha-link:hover,.gacha-filter:hover{color:var(--accent-deep);background:var(--accent-soft)}
+.gacha-link svg{width:18px;height:18px;stroke-width:1.7}
+.gacha-tools .gacha-link:last-child{border-left:1px solid var(--line-soft);border-radius:0;margin-left:6px}
+.gacha-tools .gacha-link:last-child svg{width:22px;height:22px}
+.gacha-filters{justify-content:center;flex-wrap:wrap;gap:14px 32px;padding:clamp(15px,3vh,34px) 12px 0}
+.gacha-group{gap:3px;font-size:13px;color:var(--text-3)}
+.gacha-group>span{margin-right:10px}
+.gacha-filter{padding:0 11px;gap:8px;border:1px solid transparent;font-size:13px}
+.gacha-filter small{font-size:13px;opacity:.8;font-weight:400}
+.gacha-filter[aria-pressed=true]{background:var(--surface);border-color:var(--line-soft);box-shadow:var(--sh-1);color:var(--text)}
+.gacha-range .gacha-filter[aria-pressed=true]{background:var(--accent-soft);border-color:transparent;color:var(--accent-deep);font-weight:700}
+.gacha-filter i{display:grid;place-items:center;width:14px;height:14px;border-radius:4px;background:var(--prio);color:white}
+.gacha-filter i svg{width:12px;height:12px;stroke-width:3}
+.gacha-filter[aria-pressed=false] i{background:none;border:1.5px solid var(--prio)}
+.gacha-filter[aria-pressed=false] svg{visibility:hidden}
+.gacha-desk{
+  position:relative;display:grid;place-items:center;min-height:calc(var(--pack-w) * 1.5 + 94px);
+  --pack-w:clamp(207px,min(35vh,68vw),382px);isolation:isolate
+}
+.gacha-map{
+  width:100%;height:100%;position:absolute;inset:0;z-index:-1;pointer-events:none;
+  color:var(--accent);opacity:.105;mask-image:linear-gradient(90deg,#000,transparent 41%,transparent 59%,#000),linear-gradient(#000 72%,transparent);
+  mask-composite:intersect
+}
+.gacha-map path{transition:transform .4s ease-out}
+.gacha-map path+path{opacity:.5}
+.gacha-tally{display:flex;align-items:center;justify-content:center;gap:10px;margin:13px 0 0}
+.gacha-tally b{color:var(--text);font-weight:650}
+.gacha-status{text-align:center;padding:0 12px clamp(20px,5.5vh,56px)}
+.gacha-hint{margin:0 0 15px;min-height:21px}
+.gacha-actions{justify-content:center;flex-wrap:wrap;gap:10px}
+.gacha-actions .btn{min-height:44px;padding-inline:20px;font-size:15px;gap:9px}
+.gacha-actions .btn-primary{min-width:166px}
+.gacha-actions .btn svg{width:18px;height:18px}
+.gacha-empty{text-align:center;color:var(--text-3)}
+.gacha-empty>svg{width:44px;height:44px;stroke-width:1.2;color:var(--accent)}
+.gacha-empty h2{margin:14px 0 8px;font:700 24px var(--font-head);color:var(--text)}
+.gacha-pack{
+  position:relative;width:var(--pack-w);aspect-ratio:2/3;touch-action:none;user-select:none;cursor:grab;
+  transform:perspective(1100px) translateX(var(--dx,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) rotateZ(var(--rz,0deg));
+  transition:transform .26s cubic-bezier(.22,1,.36,1);transform-style:preserve-3d
+}
+.gacha-pack:active{cursor:grabbing}
+.gacha-pack[data-moving]{transition:none}
+.gacha-pack:before,.gacha-pack:after{
+  content:"";position:absolute;inset:13.6% 1.4% 2%;border-radius:4%;
+  transform:translateZ(-12px);background:linear-gradient(95deg,#4e5863,#ecedda 1%,#273745 3% 97%,#dfcbaa 99%,#293841);
+  box-shadow:3px 24px 26px -4px #141c2647,0 5px 8px #141c2644
+}
+.gacha-pack:after{transform:translateZ(-6px);box-shadow:none}
+.gacha-pack[data-torn]:before,.gacha-pack[data-torn]:after{display:none}
+.gacha-pack[data-torn]{pointer-events:none}
+.gacha-pack canvas,.gacha-art canvas,.gacha-back canvas{display:block;width:100%;height:100%}
+.gacha-wrap,.gacha-strip{position:absolute;inset:0}
+.gacha-wrap{clip-path:polygon(0 13%,100% 13%,98% 16%,100% 91%,100% 100%,0 100%,0 91%,2% 16%);overflow:hidden}
+.gacha-wrap:before{
+  content:"";position:absolute;inset:13% 0 7%;z-index:1;pointer-events:none;
+  box-shadow:inset 0 1px #ffe7ad,inset 9px 0 7px #0916216b,inset -8px 0 6px #06172c5e;
+  background:linear-gradient(90deg,transparent 2%,#fff7e44f 3%,transparent 5% 95%,#fff6df52 97%,transparent 98%)
+}
+/* 箔层跟随入射角，彩光、高光与细纹分别混合，文字区保持哑光。 */
+.gacha-wrap,.gacha-back,.gacha-art{isolation:isolate}
+.gacha-wrap:after,.gacha-back:after,.gacha-art:after,.gacha-film,.gacha-film:before,.gacha-film:after{
+  content:"";pointer-events:none;position:absolute;inset:0
+}
+.gacha-film{
+  --bands:linear-gradient(116deg,transparent 29%,#ef91b2 35%,#ffb876 38%,#ffec84 41%,#6af5c8 44%,#71d9fe 47%,#b1a0fc 51%,#ffa4c9 54%,transparent 62%);
+  background:var(--bands) var(--gx,34%) var(--gy,45%)/223% 155%;
+  mix-blend-mode:color-dodge;opacity:var(--film,.24)
+}
+.gacha-film:before{
+  background:repeating-linear-gradient(116deg,#0006 0px,transparent 1px,#0008 3px),
+    repeating-conic-gradient(from 7deg at var(--sun,50%) var(--sky,50%),transparent 0deg,#0009 6deg,transparent 14deg);
+  mix-blend-mode:multiply
+}
+.gacha-film:after{
+  background:radial-gradient(ellipse at var(--gx,29%) var(--gy,32%),#fff 0%,transparent 36%);
+  mix-blend-mode:screen
+}
+.gacha-wrap:after,.gacha-back:after,.gacha-art:after{
+  background:radial-gradient(ellipse at var(--gx,32%) var(--gy,24%),#fffbe9a0,#fffffa16 30%,transparent 57%),
+    linear-gradient(114deg,transparent 37%,#f9fff622 45%,#fff9d766 47%,transparent 51%) var(--gx,27%) 50% / 230% 100%;
+  mix-blend-mode:screen;opacity:.48
+}
+.gacha-wrap .gacha-film{
+  --film:.27;mix-blend-mode:soft-light;
+  background:repeating-linear-gradient(91deg,#f5ffff80 0px,#16232c80 1px,transparent 2px 4px),
+    var(--bands) var(--gx,24%) 50%/200% 100%
+}
+.gacha-wrap:after{
+  background:radial-gradient(ellipse 14% 81% at var(--gx,21%) var(--gy,32%),#fcffff8f,transparent),
+    linear-gradient(97deg,transparent 28%,#fff6d53a 35%,transparent 37%,#1d24362a 45%,#d7faff60 48%,transparent 52%,#ffeebe23 69%,transparent 71%)
+      var(--gx,15%) 50%/190% 100%;
+  mix-blend-mode:hard-light;opacity:.91
+}
+.gacha-back .gacha-film{
+  --film:.31;
+  mask-image:radial-gradient(circle,#000 28%,#0009 67%,#000c)
+}
+.gacha-back .gacha-film:before{background:repeating-linear-gradient(116deg,#0005 0px,transparent 1px,#0007 3px)}
+.gacha-slot:hover .gacha-back .gacha-film{--film:.55}
+.gacha-strip{cursor:ew-resize;top:0;height:13.4%;width:100%}
+.gacha-pack .gacha-strip canvas{position:absolute;bottom:0;height:249.25%;pointer-events:none;filter:drop-shadow(0 2px 2px #051b2a40)}
+.gacha-sparks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+.gacha-slot[data-up] .gacha-tilt:has([data-rank=UR]):before,.gacha-zoom .gacha-tilt:has([data-rank=UR]):before{
+  content:"";position:absolute;inset:-2px;border-radius:5cqw;pointer-events:none;
+  box-shadow:0 0 12px #ffdc81,0 0 34px 7px #ecab3d83,0 0 64px 8px #f2bb642e;
+  animation:gacha-aura 3.3s ease-in-out infinite alternate;opacity:.64;transform:translateZ(-2px)
+}
+@keyframes gacha-aura{from{opacity:.35}to{opacity:.95}}
+.gacha-slot[data-up] .gacha-tilt:has([data-rank=UR]):before{animation-delay:.29s;opacity:0}
+.gacha-spread{width:100%;display:flex;justify-content:center;align-items:center;gap:1.25vw;touch-action:pan-y;user-select:none;perspective:1500px}
+.gacha-slot,.gacha-zoom,.gacha-mini{width:min(17.2vw,31vh,298px);aspect-ratio:2/3;position:relative;container-type:inline-size}
+.gacha-slot{
+  --curve:calc(var(--n) * var(--n));transform:translate3d(0,calc((var(--curve) - 1.7) * .8vw),calc(14px - var(--curve)*8px)) rotate(calc(var(--n)*3.5deg));
+  transition:transform .3s cubic-bezier(.2,.85,.23,1.25);perspective:1100px
+}
+.gacha-slot:is(:hover,:focus-visible){transform:translate3d(0,max(-2vw,-4vh),62px) scale(1.015);z-index:3}
+.gacha-flip,.gacha-tilt,.gacha-back,.gacha-face{
+  display:block;position:absolute;inset:0;transform-style:preserve-3d;border-radius:5cqw
+}
+.gacha-flip{transition:transform .62s cubic-bezier(.24,.74,.27,1)}
+.gacha-slot .gacha-flip,.gacha-slot .gacha-face,.gacha-slot .gacha-back,.gacha-tilt .gacha-sheen{will-change:transform}
+.gacha-tilt{transform:perspective(1050px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .16s ease-out}
+.gacha-back,.gacha-face{
+  overflow:hidden;backface-visibility:hidden;box-shadow:0 1px 2px #071a2638,0 4px 6px -3px #071a2633,0 15px 30px -9px #071a2642;
+  color-scheme:light
+}
+.gacha-back{background:#193445}
+.gacha-slot .gacha-face,.gacha-slot[data-up] .gacha-flip{transform:rotateY(180deg)}
+.gacha-face{
+  background:#fcf8ee;color:#252420;font:500 5.3cqw/1.35 var(--font-body);text-align:left;
+  border:1.3cqw solid var(--metal);--metal:#aab4b6;--paper:#fcf8ee
+}
+.gacha-face[data-rank=SR]{--metal:#719d9b}
+.gacha-face[data-rank=SSR]{--metal:#a48baf}
+.gacha-face[data-rank=UR]{--metal:#c18a38;--paper:#fff6de}
+.gacha-face[data-rank=UR]:not([data-flash]){
+  border-color:transparent;background:linear-gradient(120deg,#a67423,#ffefa3,#b26c1f,#ffcf61,#ffefba,#a37124) var(--gx,20%) 50%/170% 100% border-box
+}
+.gacha-face[data-flash]{border-color:transparent;background:linear-gradient(125deg,#eec375,#fff6b8,#94e1ef,#f8abba,#ffdf78,#aff2d6,#cda3ed) border-box}
+.gacha-art{display:block;position:relative;height:42%;overflow:hidden;background:var(--metal)}
+.gacha-art canvas.gacha-hills,.gacha-art canvas.gacha-pines{
+  position:absolute;inset:0;pointer-events:none;transition:transform .17s ease-out;
+  transform:translate(var(--px,0px),var(--py,0px)) scale(1.045)
+}
+.gacha-art canvas.gacha-pines{
+  transform:translate(calc(var(--px,0px)*2.35),calc(var(--py,0px)*2.35)) scale(1.095)
+}
+.gacha-zoom .gacha-rank{transform:translateX(var(--px,0px));transition:transform .16s ease-out}
+.gacha-zoom .gacha-caption svg{transform:translate(var(--px,0px),var(--py,0px));transition:transform .22s ease-out}
+.gacha-face[data-rank=SR]{--film:.34}
+.gacha-face[data-rank=SSR]{--film:.43}
+.gacha-face[data-rank=UR]{--film:.48}
+.gacha-spectrum{
+  position:absolute;inset:0;pointer-events:none;mix-blend-mode:color;opacity:.35;
+  background:linear-gradient(117deg,transparent 20%,#b0f2fb 29%,#9b7dff 33%,#fa80b8 38%,#ffce78 42%,transparent 49% 53%,
+    #6dfad8 58%,#86bfff 62%,#ac81f2 66%,#ff91b1 71%,transparent 78%) var(--gx,32%) var(--gy,44%)/206% 140%;
+  mask-image:repeating-linear-gradient(116deg,#000 0 1px,#000b 1px 3px,#0006 3px 4px)
+}
+.gacha-zoom .gacha-spectrum,.gacha-slot:is(:hover,:focus-visible) .gacha-spectrum{opacity:.77}
+.gacha-face[data-rank=SSR] .gacha-spectrum{opacity:.26}
+.gacha-art .gacha-sheen{
+  position:absolute;inset:0;pointer-events:none;contain:paint;opacity:0;
+  background:linear-gradient(115deg,transparent 31%,#cdeeff60 44%,#fffadfbc 48%,#ffb8af22 51%,transparent 63%)
+}
+.gacha-slot[data-up] .gacha-sheen,.gacha-zoom .gacha-sheen{animation:gacha-sheen .74s .12s ease-out}
+@keyframes gacha-sheen{
+  0%{transform:translateX(-82%);opacity:0}
+  25%{opacity:.93}
+  100%{transform:translateX(82%);opacity:0}
+}
+.gacha-face[data-flash]{--film:.64}
+.gacha-face[data-flash] .gacha-film{
+  mix-blend-mode:hard-light;
+  --bands:repeating-linear-gradient(113deg,#ff72b0,#ffc270,#fff8ac,#57f2c3,#80ccff,#b797ff,#ff72b0 36%)
+}
+.gacha-face[data-flash],.gacha-face[data-rank=UR]:not([data-flash]){
+  background-position:var(--gx,27%) var(--gy,44%);background-size:215% 170%
+}
+.gacha-face:after,.gacha-back:before{
+  content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;z-index:2;
+  box-shadow:inset 0 1px 1px #fffad8c2,inset 1px 0 #f7ffff75,inset 0 -2px 2px #47261338
+}
+.gacha-art:after{opacity:.37}
+.gacha-face[data-rank=UR] .gacha-art:after{opacity:.43}
+.gacha-rank{
+  position:absolute;right:4%;top:0;min-width:19%;height:17cqw;display:grid;place-items:center;padding:0 2cqw 2cqw;z-index:1;
+  background:linear-gradient(120deg,#ffffff7d,transparent 33%,#ffffdfba 50%,transparent 60%,#ffffffae) var(--gx,35%) 50%/196% 100%,var(--metal);color:#121b26;
+  font:bold 7cqw Georgia,serif;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)
+}
+.gacha-caption{
+  height:58%;background:var(--paper);padding:5cqw 6cqw 4.5cqw;display:flex;flex-direction:column;
+  border-top:.9cqw solid var(--metal);gap:2.4cqw;position:relative;isolation:isolate
+}
+.gacha-caption:before{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.23;
+  background:repeating-radial-gradient(ellipse 55% 73% at 108% 100%,transparent 0 2cqw,var(--metal) 2.2cqw 2.36cqw,transparent 2.55cqw);
+  mask-image:linear-gradient(120deg,transparent 48%,#000)
+}
+.gacha-caption svg{width:19cqw;height:19cqw;position:absolute;right:5%;bottom:5%;color:var(--metal);opacity:.75;z-index:-1}
+.gacha-face[data-flash] .gacha-caption svg{display:none}
+.gacha-face[data-rank=UR] .gacha-caption{outline:.3cqw solid #b988355c;outline-offset:-2cqw}
+.gacha-project{display:flex;align-items:center;gap:3cqw;color:#554f46}
+.gacha-project span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gacha-project b{border-left:2cqw solid var(--prio);padding-left:2cqw;color:#272927}
+.gacha-title{font:700 8.1cqw/1.3 var(--font-head);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gacha-meta{display:flex;align-items:center;justify-content:space-between;margin-top:auto;border-top:1px solid #37270c30;padding-top:3cqw}
+.gacha-meta b{color:#7a4711}
+.gacha-reason{color:#5b5041}
+.gacha-stamp{
+  position:absolute;top:35%;right:5%;transform:rotate(-13deg);padding:1cqw 3cqw;border:1.7cqw double;
+  color:#a22d20;font:bold 9cqw var(--serif);background:#fff9e7e8;border-radius:2cqw
+}
+
+/* ---------- 卡册与检视 ---------- */
+.gacha-sheet{max-width:94vw;max-height:92dvh;border-radius:var(--radius);box-shadow:var(--sh-4);width:min(1100px,94vw)}
+.gacha-sheet::backdrop{background:var(--mask-bg);backdrop-filter:blur(7px)}
+.gacha-head{position:sticky;top:0;z-index:2;padding:17px 3%;background:var(--surface);border-bottom:1px solid var(--line-soft)}
+.gacha-history{padding:4px 4% 24px}
+.gacha-history h3{font-size:14px;margin:22px 0 14px;font-weight:550;color:var(--text-2)}
+.gacha-history section+section{margin-top:26px;border-top:1px solid var(--line-soft)}
+.gacha-row{display:grid;grid-template-columns:repeat(5,1fr);gap:1.5vw}
+.gacha-mini{width:100%;transition:transform .18s}
+.gacha-mini:hover{transform:translateY(-4px)}
+.gacha-mini .gacha-face{box-shadow:var(--sh-2)}
+.gacha-history>.gacha-link{margin:24px auto 0;display:flex}
+.gacha-detail{width:auto;overflow:visible;background:transparent;box-shadow:none;color:white}
+.gacha-zoom{width:min(82vw,48dvh,450px);margin:auto;touch-action:none}
+.gacha-detail .gacha-actions{margin-top:18px}
+.gacha-detail .gacha-link{color:var(--text);background:var(--surface);box-shadow:var(--sh-2);min-height:44px}
+.gacha-zoom .gacha-title{display:block;overflow:auto;font-size:7cqw;min-height:0;touch-action:pan-y}
+.gacha-zoom .gacha-project{font-size:min(5.3cqw,18px)}
+.gacha-zoom .gacha-meta,.gacha-zoom .gacha-reason{font-size:min(5cqw,18px)}
+.gacha-hit{outline:3px solid var(--accent)!important;outline-offset:-3px;background:var(--accent-soft)!important}
+.gacha-message{position:fixed;bottom:6px;left:0;right:0;font-size:13px;color:var(--danger);text-align:center}
+.gacha-reader{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+[data-skin="notion"] .gacha-map{opacity:.065}
+[data-skin="vermilion"] .gacha-bar{border-bottom:4px double var(--text)}
+[data-skin="vermilion"] .gacha-bar h1{font-size:30px;letter-spacing:.05em}
+[data-skin="vermilion"] .gacha-range .gacha-filter[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent);background:none}
+[data-skin="almond"] .gacha-group,[data-skin="glassy"] .gacha-group{
+  padding:5px 8px 5px 16px;border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-2)
+}
+[data-skin="glassy"] .gacha-group{background:color-mix(in srgb,var(--surface) 68%,transparent);border:1px solid var(--line-soft);backdrop-filter:blur(16px)}
+[data-skin="glassy"] .gacha-map{opacity:.07}
+[data-skin="litho"] .gacha-bar h1{letter-spacing:-.04em}
+[data-skin="litho"] .gacha-group{border-bottom:1px solid var(--line-soft);padding-bottom:6px}
+@media(max-width:900px){
+  .gacha-filters{flex-direction:column;gap:8px}
+  .gacha-desk:has(.gacha-spread){min-height:auto}
+  .gacha-spread{flex-wrap:wrap;gap:14px 2vw;padding:28px 0}
+  .gacha-slot{width:min(29vw,22vh);transform:rotate(calc(var(--n)*2deg))}
+  .gacha-slot:is(:hover,:focus-visible){transform:translateY(-3px)}
+  .gacha-map{opacity:.05}
+  .gacha-row{grid-template-columns:repeat(3,1fr);gap:12px}
+}
+@media(max-height:830px){
+  .gacha-bar{padding-block:12px}
+  .gacha-filters{padding-top:14px}
+  .gacha-tally{margin-top:8px}
+  .gacha-desk{--pack-w:clamp(165px,min(34vh,62vw),280px);min-height:calc(var(--pack-w) * 1.5 + 62px)}
+  .gacha-status{padding-bottom:20px}
+}
+@media(max-height:700px){
+  .gacha-desk{--pack-w:min(31vh,58vw)}
+  .gacha-hint{margin-bottom:8px}
+}
+@media(max-width:540px){
+  .gacha-bar{margin:0 12px;gap:6px;padding:12px 0}
+  .gacha-bar h1,[data-skin="vermilion"] .gacha-bar h1,.gacha-head h2{font-size:18px;gap:5px}
+  .gacha-bar h1 svg,.gacha-head h2 svg{display:none}
+  .gacha-tools{gap:0}
+  .gacha-link{padding:0 7px;gap:4px;font-size:13px}
+  .gacha-tools .gacha-link:last-child{margin-left:0}
+  .gacha-tools .gacha-audio span,.gacha-head small{display:none}
+  .gacha-filters{padding:12px 4px 0}
+  .gacha-stage .gacha-filters .gacha-group{width:100%;gap:0;padding:2px;justify-content:center}
+  .gacha-group>span{margin-right:4px}
+  .gacha-filter{font-size:12px;gap:3px;padding:0 1.3vw;min-height:33px}
+  .gacha-filter i{width:12px;height:12px}
+  .gacha-actions .btn{padding-inline:14px;min-width:0}
+  .gacha-desk{--pack-w:clamp(160px,min(33vh,65vw),280px);min-height:calc(var(--pack-w) * 1.5 + 54px)}
+  .gacha-status{padding-bottom:20px}
+  .gacha-hint{margin-bottom:10px}
+  .gacha-row{grid-template-columns:repeat(2,1fr)}
+  .gacha-slot[data-up] .gacha-project,.gacha-slot[data-up] .gacha-reason,.gacha-slot[data-up] .gacha-meta{font-size:6.2cqw}
+  .gacha-slot[data-up] .gacha-title{-webkit-line-clamp:2;font-size:9cqw}
+}
+@media(prefers-reduced-motion:reduce){
+  .gacha-stage *,.gacha-sheet *{transition:none!important;animation:none!important}
+  .gacha-stage .gacha-map path,.gacha-stage .gacha-tilt,.gacha-stage .gacha-pack,
+  .gacha-stage .gacha-art canvas,.gacha-stage .gacha-zoom .gacha-rank,.gacha-stage .gacha-zoom .gacha-caption svg{transform:none!important}
+  .gacha-sparks,.gacha-stage .gacha-tilt:before{display:none}
+  .gacha-stage .gacha-slot,.gacha-mini:hover{transform:none}
+  .gacha-stage[open],.gacha-sheet[open]{animation:gacha-fade .12s ease-out}
+}
+@keyframes gacha-fade{from{opacity:0}}
 </style>
 </head>
 <body>
@@ -3763,7 +4087,7 @@ const I18N = {
   zh: {
     appName: 'personal-workbench', appTag: '单文件离线版',
     navWorkspace: '工作区', navFocus: '今日焦点', navTasks: '待办事项', navNotes: '灵感速记',
-    navProjects: '项目跟进', navReview: '每周复盘', navBackup: '数据说明',
+    navProjects: '项目跟进', navReview: '每周复盘', navBackup: '数据说明', navDraw: '抽卡',
     footRecords: n => `共 ${n} 条记录`,
     localStore: '数据保存到本地目录',
     footBackedAt: t => ` · 上次备份 ${t}`, footNeverBacked: ' · 还没备份过',
@@ -3958,6 +4282,11 @@ const T = (k, ...a) => {
 const I = (() => {
   const w = (d, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${extra||''}>${d}</svg>`;
   return {
+    draw: w('<rect x="8" y="4" width="13" height="17" rx="2"/><path d="M5 18 2 5l9-2M14.5 9l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>'),
+    book: w('<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>'),
+    mute: w('<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/>'),
+    sound: w('<path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5 6 0 12"/>'),
+    shake: w('<rect x="7" y="5" width="10" height="14" rx="2" transform="rotate(15 12 12)"/><path d="M3 6q-2 3-1 6m19 6q2-3 1-6"/>'),
     focus: w('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>'),
     check: w('<path d="M20 6 9 17l-5-5"/>'),
     task: w('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>'),
@@ -4687,12 +5016,13 @@ function renderNav(skipGlide) {
   }
   const cnt = { focus: overdue().length + stuck().length, tasks: todayList().filter(k => !k.done).length,
                 notes: S.notes.length, projects: S.projects.filter(p => p.status !== 'done').length, review: 0, backup: 0 };
+  // 抽卡是临时对话框，不作为 ui.view 或命令面板的视图。
   $('navScroll').innerHTML = NAV.map(x => {
     const c = cnt[x.k], hot = x.k === 'focus' && c > 0;
     const label = skinIs('almond') ? ` title="${x.n}" aria-label="${x.n}${c ? ' · ' + c : ''}"` : '';
     return `<button class="nav-item${esc(ui.view===x.k?' on':'')}" data-nav="${esc(x.k)}"${label}>${I[x.i]}<span>${x.n}</span>
       <span class="nav-count${esc(hot?' hot':'')}${esc(c?'':' zero')}">${c}</span></button>`;
-  }).join('');
+  }).join('') + `<button class="nav-item" data-act="draw" aria-haspopup="dialog" aria-label="${T('navDraw')}" title="${T('navDraw')}">${I.draw}<span>${T('navDraw')}</span></button>`;
   $('navFoot').textContent = T('footRecords', total())
     + (S.meta.lastExport ? T('footBackedAt', clock(S.meta.lastExport)) : T('footNeverBacked'));
   // 移动端：让选中项自动滚入视野
@@ -5111,9 +5441,13 @@ function glassyStatusBuckets(arr) {
   ].filter(g => g.tasks.length > 0);
 }
 
+function glassyGroupKey() {
+  return ['status','project','priority','due'].includes(ui.glassyGroup) ? ui.glassyGroup : 'priority';
+}
+
 function glassyFolderDeck(arr) {
   const tones = ['mint', 'blue', 'lav', 'cream', 'peach'];
-  const activeGroup = (ui.glassyGroup === 'status' || ui.glassyGroup === 'project' || ui.glassyGroup === 'priority' || ui.glassyGroup === 'due') ? ui.glassyGroup : 'priority';
+  const activeGroup = glassyGroupKey();
   const groups = [];
 
   if (activeGroup === 'priority') {
@@ -5319,7 +5653,7 @@ function vTasks() {
   const openProjs = S.projects.filter(p => p.status !== 'done');
   const board = skinIs('almond');
   const isGlassy = skinIs('glassy');
-  const glassyActiveGroup = (ui.glassyGroup === 'status' || ui.glassyGroup === 'project' || ui.glassyGroup === 'priority' || ui.glassyGroup === 'due') ? ui.glassyGroup : 'priority';
+  const glassyActiveGroup = glassyGroupKey();
   if (isGlassy) {
     if (glassyActiveGroup === 'project' && ui.glassyMode !== 'cards' && pf) {
       ui.glassyFolder = 'proj:' + pf;
@@ -5875,7 +6209,7 @@ function patchTaskToggle(k) {
 
   const isGlassy = skinIs('glassy');
   const t = TODAY();
-  const g = (ui.glassyGroup === 'status' || ui.glassyGroup === 'project' || ui.glassyGroup === 'priority' || ui.glassyGroup === 'due') ? ui.glassyGroup : 'priority';
+  const g = glassyGroupKey();
   if (isGlassy) {
     // 按状态分组或按日期中的逾期项切换完成态会跨文件夹移动，交由静默重绘处理
     if (g === 'status') return false;
@@ -6019,6 +6353,7 @@ function patchTaskToggle(k) {
 async function act(a, el) {
   const id = el && el.dataset.id;
   switch (a) {
+    case 'draw': openGacha(); return;
     case 'nav': ui.view = el.dataset.nav; window.scrollTo({top:0,behavior:'smooth'}); render(); return;
     case 'go': ui.view = el.dataset.to; window.scrollTo({top:0,behavior:'smooth'}); render(); return;
     case 'go-upcoming': ui.view = 'tasks'; ui.taskFilter = 'upcoming'; ui.projFilter = ''; ui.glassyGroup = 'status'; ui.glassyFolder = 'status:upcoming'; window.scrollTo({top:0,behavior:'smooth'}); render(); return;
@@ -6576,6 +6911,7 @@ function openKbdHelp() {
       <div class="kbd-row"><span>快速搜索、跳转视图或切皮肤</span><span class="kbd-key">Ctrl K / /</span></div>
       <div class="kbd-row"><span>快速添加今天待办</span><span class="kbd-key">N</span></div>
       <div class="kbd-row"><span>切换侧边栏视图（焦点到数据）</span><span class="kbd-key">1 - 6</span></div>
+      <div class="kbd-row"><span>抽卡</span><span class="kbd-key">7</span></div>
       <div class="kbd-row"><span>撤销上一步删除或批量顺延</span><span class="kbd-key">Ctrl Z</span></div>
       <div class="kbd-row"><span>原地编辑任务标题</span><span class="kbd-key">双击标题</span></div>
       <div class="kbd-row"><span>打开或关闭本快捷键说明</span><span class="kbd-key">?</span></div>
@@ -6650,6 +6986,8 @@ document.addEventListener('keydown', e => {
     if (qi && qi.offsetParent !== null) { qi.focus(); return; }
     if (ui.view !== 'tasks') { ui.view = 'tasks'; render(); }
     setTimeout(() => { const ti = $('tTitle'); if (ti) { ti.scrollIntoView({ block: 'center', behavior: 'smooth' }); ti.focus(); } }, 50);
+  } else if (e.key === '7') {
+    e.preventDefault(); openGacha();
   } else if (/^[1-6]$/.test(e.key)) {
     const target = NAV[Number(e.key) - 1];
     if (target) { e.preventDefault(); ui.view = target.k; window.scrollTo({ top: 0, behavior: 'smooth' }); render(); }
@@ -7056,6 +7394,1063 @@ const lithoAfterRender = (() => {
     }
   };
 })();
+
+/* ---------- 抽卡 · 山川志：本地绘制的版画与铝箔 ---------- */
+function gachaHash(s) {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+  return h >>> 0;
+}
+
+// 细颗粒只绘制一次，按原画的密度平铺到封包、卡背和各尺寸卡面。
+let gachaGrain;
+function gachaGrainPattern(c) {
+  if (gachaGrain) return gachaGrain;
+  const tile=document.createElement('canvas'), size=96;
+  tile.width=tile.height=size*2;
+  const ctx=tile.getContext('2d');
+  ctx.scale(2,2);
+  let seed=589;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for (let i=0;i<size*size*44/360;i++) {
+    ctx.fillStyle=rand()<.5?'#fff8ea18':'#100c131d';
+    ctx.fillRect(rand()*size,rand()*size,rand()*1.6,.8);
+  }
+  gachaGrain=c.createPattern(tile,'repeat');
+  gachaGrain.setTransform(new DOMMatrix().scale(.5));
+  return gachaGrain;
+}
+
+// 插画的随机序列只取决于数据，不消耗抽卡随机数。
+function gachaPaint(canvas, card, count, scale = 2) {
+  const pack = !!count, back = !card && !pack, height = card ? 222 : 540;
+  canvas.width = 360 * scale;
+  canvas.height = height * scale;
+  let c = canvas.getContext('2d');
+  c.scale(scale, scale);
+  // 画窗拆成天空、山水、近景三层。卡册缩略图仍在单一画布上绘制。
+  function layer(name) {
+    if (!card || scale===1) return;
+    const next=document.createElement('canvas');
+    next.className=name; next.width=canvas.width; next.height=canvas.height;
+    next.setAttribute('aria-hidden','true');
+    canvas.parentElement.insertBefore(next,canvas.parentElement.querySelector('.gacha-film'));
+    c=next.getContext('2d'); c.scale(scale,scale);
+  }
+  let seed = card ? gachaHash(card.id + card.title) : 589;
+  const scene = card ? seed%4 : 0;
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+  const inks = {notion:214,claude:18,litho:186,almond:341,vermilion:355,glassy:198};
+  const hue = card ? gachaHash(card.project) % 360 : inks[document.documentElement.dataset.skin] ?? 201;
+  const ink = (l, s = 40, dh = 0) => `hsl(${hue + dh} ${s}% ${l}%)`;
+  const grad = (x,y,u,v,...colors) => {
+    const g = c.createLinearGradient(x,y,u,v);
+    colors.forEach((color,i) => g.addColorStop(i/(colors.length-1), color));
+    return g;
+  };
+  function line(points, color, w = 1, filled = false) {
+    c.beginPath();
+    for (const [x,y] of points) c.lineTo(x,y);
+    if (filled) { c.fillStyle = color; c.fill(); }
+    else { c.lineWidth = w; c.strokeStyle = color; c.stroke(); }
+  }
+  function disc(x,y,r,color,w) {
+    c.beginPath(); c.arc(x,y,r,0,2*Math.PI);
+    if (w) { c.lineWidth = w; c.strokeStyle = color; c.stroke(); }
+    else { c.fillStyle = color; c.fill(); }
+  }
+  function type(s,y,font,color,x = 180) {
+    c.font = font; c.textAlign = 'center'; c.fillStyle = color; c.fillText(s,x,y);
+  }
+  const gold = grad(0,0,340,80,'#b98b50','#fff4bd','#f8bc72','#ffefc3','#c99e64');
+  const cream = '#ffe7b1', night = ink(!card && skinIs('glassy')?21:12,53);
+  const polar = (x,y,r,a) => [x+r*Math.sin(a),y-r*Math.cos(a)];
+  function star(x,y,r,color = cream) {
+    line(Array.from({length:8},(_,i) => polar(x,y,i%2 ? r*.26 : r,i*Math.PI/4)),color,1,true);
+  }
+  c.fillStyle = night; c.fillRect(0,0,360,height);
+  if (back) {
+    c.fillStyle = grad(0,0,360,540,ink(14),ink(26),ink(11));
+    c.fillRect(0,0,360,540);
+    for (const y of [4,536]) {
+      for (let i=0;i<74;i++) {
+        const pts = [];
+        for (let x=0;x<=360;x+=4) pts.push([x,y+(y===4?1:-1)*(i*3.65+17*Math.sin(x/48+i*.09)+36*Math.sin(x/91-i*.06))]);
+        line(pts,'#e7c78955',.65);
+      }
+    }
+    c.strokeStyle = gold;
+    for (const d of [12,17,28]) c.strokeRect(d,d,360-d*2,540-d*2);
+    for (const x of [28,332]) for (const y of [28,512]) {
+      disc(x,y,13,night); disc(x,y,13,gold,1); star(x,y,9);
+    }
+    for (const y of [92,448]) {
+      disc(180,y,23,night); disc(180,y,23,gold,1);
+      disc(180,y,13,gold); disc(185,y-4,12,night);
+    }
+    disc(180,270,136,night);
+    for (const r of [76,82,115,128,133,136]) disc(180,270,r,gold,1);
+    for (let i=0;i<120;i++) {
+      const a = i*Math.PI/60;
+      line([polar(180,270,i%5 ? 120 : 116,a),polar(180,270,126,a)],gold);
+      line([polar(180,270,114,a),polar(180,270,82,a+.6)],gold,.55);
+      line([polar(180,270,114,a),polar(180,270,82,a-.6)],gold,.55);
+    }
+    for (let i=0;i<8;i++) {
+      const a=i*Math.PI/4;
+      const tip=polar(180,270,i%2?64:101,a);
+      for (const sign of [-1,1]) line([[180,270],tip,polar(180,270,29,a+sign*Math.PI/8)],sign===1?gold:'#956b42',1,true);
+    }
+    disc(180,270,20,night); disc(180,270,19,gold,2); star(180,270,14);
+  } else {
+    // 天光、同心金线、流云与远山。封包的画幅向上延伸，留出题签。
+    const sea = pack ? 364 : [163,172,141,183][scene], sun = pack ? 204 : 70+rand()*193, sy = sea-95+rand()*26;
+    c.fillStyle = scene===1 ? grad(0,0,0,sea,night,ink(23,51),ink(49,45,-18),ink(85,49,-30))
+      : grad(0,pack?155:-37,0,sea,night,ink(26,48),ink(54,34,-8),'#f4cb97','#ffe1ad');
+    c.fillRect(0,0,360,sea);
+    for (let i=0;i<104;i++) {
+      const x=rand()*360, y=sea-55-rand()*190;
+      if (i%16) disc(x,y,rand()*.95,'#ffefcdac'); else star(x,y,rand()*3+1);
+    }
+    const r = card ? [24,27,19,45][scene]+(Number.isFinite(card.late)?card.late:0)%8 : 44;
+    canvas.parentElement.style.setProperty('--sun',sun/3.6+'%');
+    canvas.parentElement.style.setProperty('--sky',sy/height*100+'%');
+    for (let i=0;i<5;i++) disc(sun,sy,r+9+i*20,'#ffeac4a8',.65);
+    for (let i=0;i<80;i++) {
+      const a = Math.PI*i/40;
+      line([polar(sun,sy,r+13,a),polar(sun,sy,r+rand()*32+17,a)],'#ffeac47a',.7);
+    }
+    c.save();
+    if (scene===1) {
+      c.beginPath(); c.rect(0,0,360,height); c.moveTo(sun+10+r-2,sy-8);
+      c.arc(sun+10,sy-8,r-2,0,Math.PI*2); c.clip('evenodd');
+    }
+    disc(sun,sy,r,grad(0,sy-r,0,sy+r,'#fff9dd','#ffe5ad','#ffa769'));
+    c.restore();
+    for (let i=0;i<48;i++) {
+      const x=rand()*380-30, y=sea-rand()*97;
+      line([[x,y],[x+rand()*77,y]],'#ffedc791',rand()*1.8);
+    }
+    for (let i=0;i<5;i++) {
+      const x=sun-46-i*10, y=sy-17+Math.sin(i*4)*9+i*2;
+      c.save(); c.translate(x,y); c.rotate(rand()-.5); c.scale(1-i*.11,1-i*.11);
+      line([[-9,-3],[-3,-2],[0,0],[3,-3],[9,-4],[4,-2],[0,2],[-4,-1]],night,1,true);
+      c.restore();
+    }
+    function ridge(y,amp,color,slope,tree) {
+      const points = [], phase=rand()*7;
+      let h=0;
+      for (let x=-2;x<=362;x++) {
+        h = h*.92+(rand()-.5)*3.2;
+        const v = y+amp*(Math.sin(x*.026+phase)+.43*Math.sin(x*.058+phase)+.2*Math.sin(x*.122+phase))+h+slope*(x-180);
+        points.push([x,v]);
+      }
+      line([...points,[365,height],[-3,height]],color,1,true);
+      line(points,'#ffe3a28c',.85);
+      for (const [x,v] of points) {
+        if (rand()<.38) line([[x,v],[x-5-rand()*17,v+rand()*34]],'#fff4c831',.72);
+        if (!tree || rand()>.19) continue;
+        const size=rand()**3*tree+3;
+        for(let j=0;j<6;j++) {
+          const top=v-size+j*size*.13, w=size*(.065+j*.022);
+          line([[x,top],[x-w,top+size*.4],[x,top+size*.35],[x+w,top+size*.4]],night,1,true);
+        }
+      }
+    }
+    layer('gacha-hills');
+    for (let i=0;i<4;i++) ridge(sea-52+i*15,[13,21,7,16][scene]-i*1.8,grad(0,sea-75+i*16,0,sea+6,ink(50-i*12,35),ink(85-i*10,26,-16)),(i%2?1:-1)*.1);
+    c.fillStyle=grad(0,sea,0,sea+72,scene===1?'#c9dfed':'#ffe3b3',ink(65,30,-12),ink(30),night);
+    c.fillRect(0,sea,360,height-sea);
+    for(let i=0;i<450;i++) {
+      const x=rand()*360, dy=rand()*63;
+      line([[x,sea+dy],[x+rand()*42,sea+dy]],Math.abs(x-sun)<10+rand()*54?'#fff0c1':'#fff6d448',rand()*1.6);
+    }
+    if (scene===2) {
+      for (const [x,y,z] of [[224,172,1],[138,150,.45]]) {
+        c.save(); c.translate(x,y); c.scale(z,z);
+        line([[-17,0],[18,0],[11,5],[-11,5]],night,1,true);
+        line([[0,0],[0,-35]],night,1.5);
+        line([[-2,-32],[-2,-3],[-13,-4]],cream,1,true);
+        line([[2,-25],[2,-3],[13,-3]],'#e2ac6a',1,true); c.restore();
+      }
+    }
+    ridge(sea+(scene===2?69:29),5,ink(18,44),-.25,scene===2?0:20);
+    layer('gacha-pines');
+    ridge(sea+(scene===2?87:38),5,night,scene===1?-.27:.32,scene===2?0:53);
+    if (pack) {
+      c.fillStyle=grad(0,418,0,464,'transparent',night); c.fillRect(0,418,360,80);
+      c.strokeStyle=gold; c.lineWidth=1;
+      c.strokeRect(23,88,314,395); c.strokeRect(27,92,306,387);
+      for (const x of [27,333]) for (const y of [92,479]) { disc(x,y,10,night); star(x,y,9,gold); }
+      star(180,92,12,gold);
+      type('山 川 志',166,'bold 54px KaiTi, STKaiti, serif',gold);
+      type('F I E L D   N O T E S',194,'15px Georgia',cream);
+      for (const x of [66,294]) { line([[x-17,189],[x+17,189]],gold); star(x,189,5); }
+      type('待 办 典 藏 卡',461,'bold 16px SimSun, serif',cream,112);
+      type('×  0'+count,462,'italic 22px Georgia',gold,265);
+      line([[182,456],[223,456]],gold,.8);
+      c.fillStyle=night; c.fillRect(0,0,360,72);
+      type('‹‹     沿  此  撕  开     ››',59,'bold 15px "Microsoft YaHei",sans-serif',cream);
+      c.setLineDash([5,4]); line([[6,70],[354,70]],gold,1.4); c.setLineDash([]);
+      for(const y of [0,503]) {
+        c.fillStyle=grad(0,y,0,y+37,ink(12),ink(34),ink(18),ink(29),ink(11)); c.fillRect(0,y,360,37);
+        for(let x=0;x<360;x+=5) {
+          c.fillStyle=grad(x,0,x+5,0,'#040e17ad','#eef8ff50','#091c273d'); c.fillRect(x,y,5,37);
+        }
+        line([[0,y?503:37],[360,y?503:37]],gold);
+      }
+      for(const dir of [1,-1]) {
+        c.save(); if (dir<0) {c.translate(360,0); c.scale(-1,1);}
+        c.fillStyle=grad(0,0,31,0,'#020c1ce0','#fff8d73d','#0313206d','#f0ffff37','#ffffff00');
+        c.fillRect(0,37,31,466);
+        for (let i=0;i<35;i++) {
+          const y = rand()<.5?37:503, x=rand()*170;
+          line([[x,y],[x*.83,y+(y===37?1:-1)*(rand()*36+7)],[x+rand()*9,y]],i%2?'#00040f16':'#f3ffff12',1,true);
+        }
+        c.restore();
+      }
+    }
+  }
+  // 细颗粒与不规则镜面高光。
+  c.fillStyle=gachaGrainPattern(c);
+  c.fillRect(0,0,360,height);
+  if(pack) {
+    c.fillStyle=grad(0,0,369,12,'#05102848','#e4fdff17','#00091322','#ffefdd0e','#d1ffff28','#020c1d55','#fffaf522','#01142525');
+    c.fillRect(0,0,360,height);
+    c.globalCompositeOperation='destination-out';
+    for (let x=0;x<360;x+=5) {
+      line([[x,0],[x+2.5,2.6],[x+5,0]],night,1,true);
+      line([[x,height],[x+2.5,height-2.6],[x+5,height]],night,1,true);
+    }
+  } else if (card && (card.rank==='UR' || card.flash)) {
+    // 跳过旧版每粒使用的四次随机数，保持同一张卡的星光位置不变。
+    for (let i=0;i<height*44*4;i++) rand();
+    for (let i=0;i<135;i++) {
+      const x=rand()*360, y=rand()*height;
+      if (i%12===0) {
+        disc(x,y,9,grad(x-9,y,x+9,y,'#ffdfa100','#ffeab930','#fff3cd00'));
+        star(x,y,rand()*4+3,'#fffed8');
+      } else disc(x,y,rand()*.95,i%2?'#ffefaccc':'#ffffffe0');
+    }
+  }
+}
+
+/* ---------- 抽卡 · 会话与记录（独立于工作台数据） ---------- */
+function openGacha() {
+  if (!S || document.querySelector('.gacha-stage')) return;
+  const opener = document.activeElement;
+  let locating = false;
+  const key = 'personal_workbench_draw_v1', motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const ranges = ['已逾期','今日','近7天','全部'], priorities = [1,2,3,4];
+  const selected = new Set(priorities);
+  let scope = 3, cards = [], opened = false, busy = false, gesture = null, audio, record;
+  const stage = document.createElement('dialog');
+  stage.className = 'gacha-stage';
+  stage.setAttribute('aria-labelledby','gacha-title');
+  const find = s => stage.querySelector(s);
+  const button = (action,label,cls = 'gacha-link',attrs = '') =>
+    `<button type="button" class="${cls}" data-g="${action}" ${attrs}>${label}</button>`;
+  const contours = Array.from({length:35},(_,i) =>
+    `M-10 ${120+i*10}C155 ${52+i*13} 194 ${439+i*4} 455 ${370+i*9}S693 ${498+i*4} 896 ${499+i*10}
+     M1610 ${100+i*10}C1430 ${120+i*10} 1480 ${399+i*5} 1200 ${310+i*10}S1030 ${511+i*12} 730 ${541+i*10}`
+  ).join(' ');
+  stage.innerHTML = `<header class="gacha-bar"><h1 id="gacha-title">${I.draw}任务抽卡</h1><small></small>
+    <div class="gacha-tools">${button('audio','','gacha-link gacha-audio','aria-label="音效"')}
+    ${button('album',I.book+'卡册','gacha-link','aria-haspopup="dialog"')}
+    ${button('close',I.x,'gacha-link','aria-label="关闭抽卡" title="关闭 (Esc)"')}</div></header>
+    <div><div class="gacha-filters"></div><div class="gacha-tally" role="status"></div></div>
+    <div class="gacha-desk"><svg class="gacha-map" aria-hidden="true" viewBox="0 0 1600 640" preserveAspectRatio="none">
+      <path d="${contours}" stroke="currentColor" stroke-width="1" fill="none"/>
+      <path d="${contours}" transform="translate(0 36)" stroke="currentColor" stroke-width=".65" fill="none"/></svg></div>
+    <footer class="gacha-status"><p class="gacha-hint"></p><div class="gacha-actions"></div></footer>
+    <div class="gacha-message" role="alert"></div><div class="gacha-reader" role="status"></div>`;
+  document.body.appendChild(stage);
+  const desk = find('.gacha-desk'), actions = find('.gacha-actions'), hint = find('.gacha-hint');
+  const warnings = new Map();
+  function warn(source,msg) {
+    if (warnings.get(source)===msg) return;
+    if (msg) warnings.set(source,msg); else warnings.delete(source);
+    find('.gacha-message').textContent = [...warnings.values()].join('；');
+  }
+  try { record = JSON.parse(localStorage.getItem(key)); } catch { warn('storage','无法读取本地卡册'); }
+  if (!Array.isArray(record?.packs)) record = {packs:[], sound:false};
+  record.packs = record.packs.filter(pack=>Number.isFinite(pack?.at) && Array.isArray(pack.cards) && pack.cards.length>0
+    && pack.cards.every(k=>k && typeof k.id==='string' && priorities.includes(k.prio)
+      && typeof k.project==='string' && typeof k.title==='string' && (k.due==null || typeof k.due==='string')
+      && Number.isFinite(k.late) && k.late>=0 && Number.isFinite(k.rolls) && k.rolls>=0
+      && ['R','SR','SSR','UR'].includes(k.rank))).slice(0,200);
+  const todayCount = () => record.day === TODAY() ? Number(record.total)||0 : 0;
+  function counter() {
+    find('.gacha-bar small').textContent = `今日已开 ${todayCount()} 包`;
+    const btn = find('.gacha-audio');
+    btn.innerHTML = (record.sound ? I.sound : I.mute) + '<span>音效</span>';
+    btn.setAttribute('aria-pressed',!!record.sound);
+    btn.title = record.sound ? '关闭音效' : '开启音效';
+  }
+  function persist() {
+    counter();
+    try { localStorage.setItem(key, JSON.stringify(record)); warn('storage'); }
+    catch { warn('storage','浏览器存储不可用或空间不足，本次更改仅在此窗口有效'); }
+  }
+  function poolData() {
+    const today = TODAY(), end = shift(today,6);
+    const tests = [k=>k.due && k.due<today,k=>k.due===today,k=>k.due>=today && k.due<=end,()=>true];
+    const tasks = S.tasks.filter(k=>!k.done), ranked = tasks.filter(k=>selected.has(k.prio));
+    const dated = tasks.filter(tests[scope]);
+    return {today, pool:ranked.filter(tests[scope]), total:tasks.length,
+      counts:tests.map(test=>ranked.filter(test).length),
+      nums:priorities.map(p=>dated.filter(k=>k.prio===p).length)};
+  }
+  function draw(pool,today) {
+    // 局部 Fisher–Yates。只交换筛选副本，任务列表顺序不变。
+    const hand = [];
+    for (let i=0;i<Math.min(5,pool.length);i++) {
+      const j = i + Math.floor(Math.random()*(pool.length-i));
+      [pool[i],pool[j]] = [pool[j],pool[i]];
+      const {id,title,pid,prio,due} = pool[i];
+      const diff = due ? dayDiff(due,today) : 0;
+      const late = Number.isFinite(diff) ? Math.max(0,diff) : 0;
+      const rolls = Number.isFinite(pool[i].rolls) ? Math.max(0,pool[i].rolls) : 0;
+      const score = late+rolls*.5;
+      const rank = score>=5?'UR':score>=2?'SSR':score>0?'SR':'R';
+      hand.push({id,title,prio,project:projName(pid)||'无项目',due,late,rolls,rank,flash:Math.random()<.03});
+    }
+    return hand;
+  }
+  function prepare(focus) {
+    resetFX();
+    pack=strip=art=deck=slots=null;
+    const {today,pool,total,counts,nums} = poolData();
+    cards = draw(pool,today);
+    opened = false;
+    gesture = null;
+    desk.querySelectorAll(':scope > :not(svg)').forEach(el=>el.remove());
+    find('.gacha-filters').innerHTML = `<div role="group" aria-label="范围" class="gacha-group gacha-range"><span>范围</span>
+      ${ranges.map((n,i)=>button('range'+i,n+' <small>'+counts[i]+'</small>','gacha-filter',`aria-pressed="${scope===i}"`)).join('')}</div>
+      <div role="group" aria-label="优先级" class="gacha-group"><span>优先级</span>
+      ${priorities.map((p,i)=>button('prio'+p,`<i aria-hidden="true" style="--prio:${PRIO[p].bar}">${I.check}</i>P${p} <small>${nums[i]}</small>`,
+        'gacha-filter',`aria-pressed="${selected.has(p)}"`)).join('')}</div>`;
+    find('.gacha-tally').innerHTML = `池中 ${pool.length} 项<span aria-hidden="true">·</span><b>本包 ${cards.length} 张</b>`;
+    if (cards.length) {
+      mountPack();
+      prime();
+      hint.textContent = '按住卡包摇一摇，横向拖动封条撕开';
+      actions.innerHTML = button('shake',I.shake+'摇一摇','btn') + button('open',I.draw+'开一包','btn btn-primary');
+    } else {
+      desk.insertAdjacentHTML('beforeend',`<div class="gacha-empty">${I.inbox}<h2>${total?'没有符合条件的待办':'待办都清空了'}</h2>
+        ${total?'试试扩大日期范围，或多选几个优先级。':'有新的待办时，再来开包。'}</div>`);
+      hint.textContent = '';
+      actions.innerHTML = total ? button('reset','查看全部待办','btn btn-primary') : button('close','返回工作台','btn');
+    }
+    if (focus) find(`[data-g="${focus}"]`)?.focus({preventScroll:true});
+  }
+
+  /* ---------- 即时合成：金属摩擦、气流、晶粒与分解和弦 ---------- */
+  let master, noise, lastChime=-1, lastTear=-1;
+  function closeAudio(ctx) {
+    if (ctx && ctx.state!=='closed') ctx.close().catch(()=>{});
+  }
+  function sound(type,rank,speed=0) {
+    let ctx=audio;
+    try {
+      if (type==='toggle' && master && audio.state!=='closed') {
+        master.gain.setTargetAtTime(record.sound ? .72 : 0,audio.currentTime,.009);
+      }
+      if (!record.sound) return;
+      if (!ctx || ctx.state==='closed') {
+        ctx=new AudioContext();
+        const gain=ctx.createGain(), limiter=ctx.createDynamicsCompressor();
+        gain.gain.value=.72;
+        limiter.threshold.value=-16; limiter.ratio.value=6;
+        gain.connect(limiter).connect(ctx.destination);
+        const buf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+        const data=buf.getChannelData(0);
+        for (let i=0;i<data.length;i++) data[i]=random()*2-1;
+        audio=ctx; master=gain; noise=buf;
+        lastChime=lastTear=-1;
+      }
+      if (audio.state==='suspended') audio.resume().catch(()=>{});
+      const t=audio.currentTime;
+      if (type==='tear' && t-lastTear<.026) return;
+      if (type==='holo' && t-lastChime<.36) return;
+      function envelope(node,at,duration,peak,attack=.007) {
+        const gain=audio.createGain();
+        gain.gain.setValueAtTime(.0001,at);
+        gain.gain.linearRampToValueAtTime(peak,at+attack);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+        node.connect(gain).connect(master);
+      }
+      function rustle(delay,duration,hz,level,attack) {
+        const source=audio.createBufferSource(), filter=audio.createBiquadFilter(), at=t+delay;
+        source.buffer=noise; filter.type='bandpass';
+        filter.frequency.setValueAtTime(hz,at);
+        filter.frequency.exponentialRampToValueAtTime(hz*.24,at+duration);
+        source.connect(filter); envelope(filter,at,duration,level,attack);
+        source.start(at,random()*.32,duration);
+      }
+      function ping(delay,hz,duration,level,to=hz) {
+        const tone=audio.createOscillator(), at=t+delay;
+        tone.frequency.setValueAtTime(hz,at);
+        tone.frequency.exponentialRampToValueAtTime(to,at+duration);
+        envelope(tone,at,duration,level);
+        tone.start(at); tone.stop(at+duration);
+      }
+      if (type==='shake') {
+        rustle(0,.16,2050,.13); rustle(.043,.098,3900,.064);
+      } else if (type==='tear') {
+        lastTear=t;
+        rustle(0,.09,2850+speed*1750,.135,.003);
+        rustle(.018,.043,6500,.059,.002);
+        if (speed>.45) ping(.012,3136,.084,.009,3600);
+      } else if (type==='wind') {
+        rustle(0,.56,1560,.2,.12); rustle(0,.15,5600,.11);
+        ping(0,180,.2,.064,64);
+        [1318,1976,2637].forEach((f,i)=>ping(.05+i*.044,f,.39,.019));
+      } else if (type==='holo') {
+        lastChime=t;
+        ping(0,1568,.31,.011,1580); ping(.048,2349,.23,.008);
+      } else {
+        rustle(0,.18,1640,.17);
+        ping(.03,290,.095,.033,114);
+        const notes={R:[],SR:[659],SSR:[659,988,1318],UR:[494,740,988,1318,1976]}[rank]||[];
+        notes.forEach((f,i)=>{
+          const delay=.14+.058*i;
+          ping(delay,f,rank==='UR' ? .89 : .56,.043);
+          ping(delay+.01,f*2.006,.32,.012);
+        });
+      }
+      warn('audio');
+    } catch {
+      closeAudio(ctx);
+      audio=master=noise=null;
+      record.sound=false; counter(); warn('audio','当前浏览器无法播放合成音效');
+    }
+  }
+
+  /* ---------- 光屑与波纹：只复用一层画布、一个帧回调 ---------- */
+  const sparks=document.createElement('canvas'), pen=sparks.getContext('2d');
+  sparks.className='gacha-sparks'; sparks.setAttribute('aria-hidden','true');
+  stage.appendChild(sparks);
+  const density={idle:20,tear:6,jet:164,flip:12,rare:44};
+  const palette=['#fc9382','#ecae45','#ffdc7b','#54c9b0','#65bde9','#9593ef','#ea98cc'];
+  const pool=Array.from({length:384},()=>({life:0}));
+  const jobs=new Set();
+  let cursor=0, frame=0, prev=0, idle=0, seed=72849, active=false;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function wake() {
+    if (!frame) frame=requestAnimationFrame(tick);
+  }
+  function animate(fn) { jobs.add(fn); wake(); }
+  function particle(kind,x,y,vx,vy,size,life,color,gravity=0,delay=0) {
+    const o=pool[cursor++%pool.length];
+    Object.assign(o,{kind,x,y,vx,vy,size,life,color,gravity,age:-delay,spin:random()*6});
+    active=true;
+  }
+  function scatter(kind,b,amount,progress=0,dir=1) {
+    if (motion.matches) return;
+    const jet=kind==='jet', tear=kind==='tear', foil=jet||tear;
+    const x=b.left+b.width*(tear?(dir>0?progress:1-progress):.5);
+    const y=b.top+b.height*(foil ? .13 : .3), factor=Math.min(1,b.width/300);
+    if (!foil) {
+      particle('ring',x,y,0,0,b.width*.83,.57,kind==='rare'?'#dda23a':'#75b4c4',0,.13);
+      if (kind==='rare') particle('ring',x,y,0,0,b.width*.72,.56,'#fff2b7',0,.19);
+    }
+    for (let i=0;i<amount;i++) {
+      const a=random()*Math.PI*2, speed=(tear?180:390)*(.22+random())*factor;
+      const side=i%2?1:-1;
+      const ray=jet && i<28, band=Math.floor(i/2)%7;
+      const vx=jet?side*(ray?(i<14?1410:980)+band*25:260+random()*1210)*factor:Math.cos(a)*speed;
+      const vy=jet?(ray?(i<14?-575:-390)+band*38:(random()-.69)*825)*factor:Math.sin(a)*speed-(tear?90:10);
+      const color=jet?palette[band]:i%3?'#f3b748':'#a6c7d8';
+      const px=x+(jet?side*b.width*(ray ? .21 : random()*.44):0);
+      const type=ray?'ray':i%4===0?'star':i%3?'foil':'ember';
+      particle(type,px,y,vx,vy,(2+random()*5)*factor,(tear ? .24 : jet ? .64 : .43)+random()*.41,
+        color,jet?1180:tear?560:300,ray?0:foil?random()*.035:.13);
+    }
+    wake();
+  }
+  function renderLight(dt) {
+    const resting=pack?.isConnected && !opened && !busy && !gesture && !find('dialog[open]');
+    if (motion.matches || (!active && !resting)) return false;
+    const ratio=Math.min(1.5,devicePixelRatio), w=Math.round(innerWidth*ratio), h=Math.round(innerHeight*ratio);
+    if (sparks.width!==w || sparks.height!==h) {
+      sparks.width=w; sparks.height=h; pen.setTransform(ratio,0,0,ratio,0,0);
+    }
+    pen.clearRect(0,0,innerWidth,innerHeight);
+    if (resting && (idle-=dt)<=0) {
+      const b=pack.getBoundingClientRect();
+      idle=2.4/density.idle;
+      const x=b.left+b.width*(random()>.5?1.06+random()*.38:-.06-random()*.38);
+      particle('dust',x,b.top+b.height*(.14+random()*.92),random()*14-7,-14-random()*21,
+        1+random()*3,1.5+random()*1.7,random()>.5?'#d7a546':'#74a2ae');
+    }
+    active=false;
+    for (const o of pool) {
+      if (!o.life) continue;
+      o.age+=dt;
+      if (o.age>=o.life) { o.life=0; continue; }
+      active=true;
+      if (o.age<0) continue;
+      const t=o.age/o.life, s=o.size, tail=(1-t)**2;
+      o.vy+=o.gravity*dt;
+      o.x+=o.vx*dt; o.y+=o.vy*dt;
+      const friction=Math.exp(-dt*(o.kind==='ray'?2.1:1.65));
+      o.vx*=friction; o.vy*=friction;
+      pen.globalAlpha=Math.min(1,(1-t)*1.65);
+      pen.fillStyle=pen.strokeStyle=o.color;
+      if (o.kind==='ring') {
+        pen.globalAlpha=.87*tail; pen.lineWidth=.8+tail*4;
+        pen.beginPath(); pen.arc(o.x,o.y,s*(1-tail),0,Math.PI*2); pen.stroke();
+      } else if (o.kind==='ray' || o.kind==='ember') {
+        const length=Math.min(o.age,(o.kind==='ray' ? .38 : .075)*tail);
+        pen.globalAlpha=.94*tail; pen.lineWidth=s*.71;
+        if (o.kind==='ray') {
+          const g=pen.createLinearGradient(o.x,o.y,o.x-o.vx*length,o.y-o.vy*length);
+          g.addColorStop(0,o.color+'00'); g.addColorStop(.28,o.color); g.addColorStop(1,o.color+'00');
+          pen.strokeStyle=g;
+        }
+        pen.beginPath(); pen.moveTo(o.x,o.y);
+        pen.quadraticCurveTo(o.x-o.vx*length*.5,o.y-o.vy*length*.5,
+          o.x-o.vx*length,o.y-o.vy*length+o.gravity*length*length*.5);
+        pen.stroke(); pen.lineWidth=.6; pen.strokeStyle='#fff9d9a8'; pen.stroke();
+      } else if (o.kind==='foil') {
+        pen.save(); pen.translate(o.x,o.y); pen.rotate(o.spin+o.age*8);
+        const width=s*Math.cos(o.age*13+o.spin);
+        pen.fillRect(-width/2,-s*.75,width,s*1.5);
+        pen.fillStyle='#fffaecba'; pen.fillRect(-width/2,-s*.75,width,s*.52);
+        pen.restore();
+      } else {
+        const dust=o.kind==='dust';
+        if (dust) pen.globalAlpha=.58*Math.sin(Math.PI*t);
+        const r=s*(dust?1:1-t*.6);
+        pen.save(); pen.translate(o.x,o.y); pen.rotate(.28*Math.sin(o.spin+t*4));
+        pen.beginPath();
+        pen.moveTo(0,-r*1.5); pen.lineTo(r*.23,-r*.23); pen.lineTo(r,0); pen.lineTo(r*.23,r*.23);
+        pen.lineTo(0,r*1.5); pen.lineTo(-r*.23,r*.23); pen.lineTo(-r,0); pen.lineTo(-r*.23,-r*.23);
+        pen.closePath(); pen.fill(); pen.fillStyle='#fff4c7'; pen.fillRect(-r*.2,-r*.2,r*.4,r*.4); pen.restore();
+      }
+    }
+    pen.globalAlpha=1;
+    return active || resting;
+  }
+  function tick(now) {
+    frame=0;
+    if (!stage.open) return;
+    const dt=prev?Math.min(.05,(now-prev)/1000):1/60;
+    prev=now;
+    for (const job of jobs) if (!job(now,dt)) jobs.delete(job);
+    if (renderLight(dt) || jobs.size) wake();
+    else prev=0;
+  }
+  function resetFX() {
+    jobs.clear();
+    cancelAnimationFrame(frame); frame=prev=idle=0;
+    for (const o of pool) o.life=0;
+    active=false;
+    pen.clearRect(0,0,sparks.width,sparks.height);
+  }
+  function motionChange() {
+    if (motion.matches) {
+      for (const o of pool) o.life=0;
+      active=false; pen.clearRect(0,0,sparks.width,sparks.height);
+    }
+    wake();
+  }
+  motion.addEventListener('change',motionChange);
+  const maps=desk.querySelectorAll('.gacha-map path');
+  stage.onpointermove=e=>{
+    if (motion.matches || gesture || e.target.closest('.gacha-sheet')) return;
+    const x=e.clientX/innerWidth-.5, y=e.clientY/innerHeight-.5;
+    maps[0].style.transform=`translate(${x*14}px,${y*12}px)`;
+    maps[1].style.transform=`translate(${-x*31}px,${36-y*26}px)`;
+  };
+  function tilt(el,e) {
+    if (motion.matches) return;
+    const b=el.getBoundingClientRect(), x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height;
+    el.style.setProperty('--rx',(0.5-y)*16+'deg');
+    el.style.setProperty('--ry',(x-0.5)*22+'deg');
+    el.style.setProperty('--gx',x*100+'%');
+    el.style.setProperty('--gy',y*100+'%');
+    el.style.setProperty('--px',((x-.5)*3)+'%');
+    el.style.setProperty('--py',((y-.5)*3)+'%');
+  }
+  function flatten(el) {
+    for (const key of ['--rx','--ry','--gx','--gy','--px','--py']) el.style.removeProperty(key);
+  }
+
+  /* ---------- 惯性与撕封：最多 1/240 秒一步，避免低帧率下弹簧发散 ---------- */
+  function integrate(s,target,dt,k,damping) {
+    const count=Math.ceil(dt*240);
+    for (let i=0;i<count;i++) {
+      const h=dt/count;
+      s.v+=((target-s.x)*k-s.v*damping)*h;
+      s.x+=s.v*h;
+    }
+  }
+  const rest=()=>({x:0,v:0});
+  const sway=rest(), opening=rest(), folds=Array.from({length:13},rest);
+  let pack, strip, art, target=0, progress=0, direction=1, headroom=0;
+  function measureSeal() {
+    // 封条画布为 2 倍分辨率，卷曲高度受上方计数栏约束。
+    headroom=Math.max(32,(desk.clientHeight-pack.offsetHeight-6)*360/pack.offsetWidth);
+  }
+  function mountPack() {
+    desk.insertAdjacentHTML('beforeend',`<div class="gacha-pack" aria-hidden="true">
+      <div class="gacha-wrap"><canvas></canvas><span class="gacha-film"></span></div><div class="gacha-strip"><canvas></canvas></div></div>`);
+    pack = find('.gacha-pack'); art = pack.querySelector('canvas');
+    gachaPaint(art,null,cards.length);
+    strip = pack.querySelector('.gacha-strip canvas');
+    strip.width=720; strip.height=360;
+    target=progress=0;
+    for (const s of [sway,opening,...folds]) s.x=s.v=0;
+    seal(0,1);
+    pack.onpointerdown = e=>{
+      if (busy || gesture || e.button!==0 || !e.isPrimary) return;
+      const tear = !!e.target.closest('.gacha-strip'), rect = pack.getBoundingClientRect();
+      if (tear) measureSeal();
+      gesture = {id:e.pointerId,x:e.clientX,tear,p:0,dir:1,rect,last:0};
+      pack.setPointerCapture(e.pointerId);
+      flatten(pack);
+      if (tear) { progress=0; jobs.delete(flex); seal(0,1); }
+    };
+    pack.onpointermove = e=>{
+      if (busy) return;
+      if (!gesture) { if (!e.target.closest('.gacha-strip') && !jobs.has(rock)) tilt(pack,e); return; }
+      if (gesture.id!==e.pointerId) return;
+      const g=gesture, dx=e.clientX-g.x;
+      if (g.tear) {
+        if (g.p===0 && Math.abs(dx)>2) g.dir=Math.sign(dx);
+        const toEdge=g.dir>0?g.rect.right-g.x:g.x-g.rect.left;
+        g.p=Math.max(0,Math.min(1,g.dir*dx/Math.max(toEdge,g.rect.width*.42)));
+        progress=g.p; direction=g.dir;
+        if (motion.matches) seal(g.p,g.dir); else animate(flex);
+        if (Math.abs(g.last-g.p)>.032) {
+          scatter('tear',g.rect,density.tear,g.p,g.dir);
+          sound('tear',null,Math.min(1,Math.abs(g.last-g.p)*9)); g.last=g.p;
+        }
+        if (g.p>=.9) unseal(g.p,g.dir);
+      } else if (!motion.matches) {
+        target=Math.tanh(dx/64);
+        animate(rock);
+        if (Math.abs(dx-g.last)>38) { sound('shake'); g.last=dx; }
+      }
+    };
+    pack.onpointerleave = ()=>{ if (!gesture && !jobs.has(rock)) flatten(pack); };
+    pack.onlostpointercapture = e=>{
+      if (!gesture || gesture.id!==e.pointerId) return;
+      const g=gesture;
+      gesture=null;
+      if (!motion.matches) wake();
+      if (!g.tear) {
+        target=0;
+        if (Math.abs(sway.x)<.08) shake(); else animate(rock);
+      } else if (motion.matches || !g.p) seal(0,1);
+      else {
+        opening.x=progress; opening.v=0;
+        animate(flex);
+      }
+    };
+  }
+  function rock(now,dt) {
+    const drag=gesture && !gesture.tear;
+    integrate(sway,target,dt,drag?890:1060,drag?36:13);
+    if (motion.matches || (!drag && Math.abs(sway.x)<.008 && Math.abs(sway.v)<.19)) {
+      sway.x=sway.v=0;
+      delete pack.dataset.moving;
+      flatten(pack);
+      pack.style.removeProperty('--dx'); pack.style.removeProperty('--rz');
+      return false;
+    }
+    const x=sway.x;
+    pack.dataset.moving='';
+    pack.style.setProperty('--dx',x*48+'px');
+    pack.style.setProperty('--ry',x*23+'deg');
+    pack.style.setProperty('--rz',x*10+'deg');
+    pack.style.setProperty('--gx',50+44*x+'%');
+    return true;
+  }
+  function shake() {
+    if (busy || opened || !cards.length) return;
+    sound('shake');
+    if (motion.matches) { pack.animate([{opacity:.7},{opacity:1}],140); return; }
+    target=0; sway.v=sway.x>0?-34:34;
+    animate(rock);
+    const glint=cards.some(k=>k.rank==='UR')?'#ffbe53':cards.some(k=>k.rank==='SSR')?'#c9a2f4':'#83d9d1';
+    strip.animate([{filter:'none'},{filter:`brightness(1.65) drop-shadow(0 2px 8px ${glint})`},{filter:'none'}],440);
+  }
+  function flex(now,dt) {
+    if (!gesture?.tear && !busy) {
+      integrate(opening,0,dt,420,42);
+      progress=opening.x;
+      if (motion.matches || (Math.abs(progress)<.005 && Math.abs(opening.v)<.08)) {
+        for (const s of folds) s.x=s.v=0;
+        seal(0,1);
+        return false;
+      }
+    }
+    // 从断点往外传递拉力，内衬随铝箔卷曲，松手时保留各段的角速度。
+    let moving=false;
+    for (let i=12;i>=0;i--) {
+      const d=Math.max(0,Math.abs(progress)-i/12), s=folds[i];
+      const angle=Math.sign(progress)*Math.min(1,d*3)*(.77+.23*Math.cos(d*9));
+      integrate(s,angle*.79+(folds[i+1]?.x||0)*.21,dt,1960,53);
+      if (Math.abs(s.v)>.03 || Math.abs(angle-s.x)>.13) moving=true;
+    }
+    seal(progress,direction);
+    return !motion.matches && (moving || !gesture?.tear);
+  }
+  function seal(p,dir) {
+    const ctx=strip.getContext('2d');
+    ctx.clearRect(0,0,720,360);
+    if (!p) { ctx.drawImage(art,0,0,720,142,0,216,720,142); return; }
+    for (let x=0;x<720;x+=2) {
+      const u=(dir>0?x:718-x)/720, d=Math.max(0,Math.abs(p)-u);
+      const segment=Math.floor(u*12), f=u*12-segment;
+      const curl=motion.matches?0:folds[segment].x*(1-f)+folds[segment+1].x*f;
+      const lift=Math.min(headroom,Math.sign(p)*d*(motion.matches?40:163)+curl*23);
+      const y=216-lift, h=142-Math.abs(curl)*43;
+      ctx.drawImage(art,x,0,2,142,x,y,2,h);
+      if (!d) continue;
+      const tooth=Math.floor(u*96), rough=3*Math.sin(tooth*79)+1.6*Math.sin(tooth*11);
+      ctx.fillStyle=`rgba(255,248,204,${Math.abs(curl)*.21})`; ctx.fillRect(x,y,2,h);
+      const depth=4+Math.abs(curl)*26+rough;
+      ctx.fillStyle=`hsl(205 16% ${67+26*Math.sin(curl*8+d*11)}%)`;
+      ctx.fillRect(x,y+h-2,2,depth);
+      ctx.fillStyle='#fffcdd'; ctx.fillRect(x,y+h+depth-4,2,2);
+      ctx.fillStyle='#d9e6ee'; ctx.fillRect(x,351+rough,2,8-rough);
+      ctx.fillStyle='#fff2c7'; ctx.fillRect(x,351+rough,2,2);
+    }
+  }
+  function unseal(p=0,dir=1) {
+    if (busy || opened || !cards.length) return;
+    if (TODAY()!==day) { refreshDay(); if (!cards.length) return; }
+    busy=true; gesture=null;
+    jobs.delete(rock); jobs.delete(flex);
+    pack.removeAttribute('style'); delete pack.dataset.moving;
+    measureSeal();
+    sound('tear');
+    const start=performance.now(), rect=pack.getBoundingClientRect();
+    animate((now,dt)=>{
+      const t=motion.matches?1:Math.max(0,Math.min(1,(now-start)/(110+(1-p)*265)));
+      progress=p+(1-p)*t; direction=dir;
+      if (!motion.matches) flex(now,dt);
+      if (t<1) {
+        scatter('tear',rect,density.tear,progress,dir);
+        sound('tear',null,.42+.58*t);
+        return true;
+      }
+      opened=true;
+      record.total=todayCount()+1; record.day=TODAY();
+      record.packs.unshift({at:Date.now(),cards});
+      record.packs.length=Math.min(200,record.packs.length);
+      persist();
+      sound('wind');
+      if (motion.matches) { spread(); return false; }
+      scatter('jet',rect,density.jet);
+      pack.dataset.torn='';
+      pack.querySelector('.gacha-strip').animate([{}, {transform:`translate(${dir*81}%,61%) rotate(${-dir*11}deg)`,opacity:0}],{duration:350,fill:'forwards'});
+      pack.querySelector('.gacha-wrap').animate([{}, {transform:'translateY(4%) scaleX(1.05)',offset:.28},
+        {transform:'translateY(min(13%,54px)) scale(.89)',opacity:0}],{duration:370,fill:'forwards'}).onfinish=()=>{
+        if (stage.open) spread();
+      };
+      return false;
+    });
+  }
+
+  /* ---------- 扇形、连翻和检视 ---------- */
+  const reason = k => (k.late?'逾期 '+k.late+' 天':k.due?'未逾期':'无截止')+' · 顺延 '+k.rolls+' 次';
+  const deadline = k => k.due ? k.due+' 截止' : '未设日期';
+  const description = k => `${k.rank}${k.flash?' 欧气闪':''}，P${k.prio}，${k.project}，${k.title}，${deadline(k)}，${reason(k)}`;
+  function face(k,done=false) {
+    return `<span class="gacha-face" data-rank="${esc(k.rank)}"${k.flash?' data-flash':''}>
+      <span class="gacha-art"><canvas aria-hidden="true"></canvas><span class="gacha-film" aria-hidden="true"></span>
+        ${!k.flash && (k.rank==='UR' || k.rank==='SSR')?'<span class="gacha-spectrum" aria-hidden="true"></span>':''}
+        <span class="gacha-sheen" aria-hidden="true"></span><b class="gacha-rank">${esc(k.rank)}</b></span>
+      <span class="gacha-caption">
+        <svg viewBox="0 0 60 60" aria-hidden="true" stroke="currentColor" fill="none">
+          <circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="21" stroke-dasharray="1 2"/>
+          <path d="M30 1l4 23 9-7-7 9 23 4-23 4 7 9-9-7-4 23-4-23-9 7 7-9-23-4 23-4-7-9 9 7Z" fill="currentColor"/>
+        </svg>
+        <span class="gacha-project"><b style="--prio:${PRIO[k.prio].bar}">P${k.prio}</b><span>${esc(k.project)}</span></span>
+        <strong class="gacha-title">${esc(k.title)}</strong>
+        <span class="gacha-meta">${esc(deadline(k))}${k.flash?'<b>✦ 欧气闪</b>':''}</span>
+        <span class="gacha-reason">${esc(reason(k))}</span>
+      </span>${done?'<span class="gacha-stamp">已完成</span>':''}</span>`;
+  }
+  let slots, sweep, timer, deck, painted;
+  function deal() {
+    const table=desk.getBoundingClientRect(), start=performance.now();
+    const pile=slots.map((el,i)=>{
+      const b=el.getBoundingClientRect();
+      return {el, dx:table.left+table.width/2-b.left-b.width/2, dy:table.top+table.height/2-b.top-b.height/2,
+        delay:i*.046, slide:rest(), lift:rest()};
+    });
+    const step=(now,dt)=>{
+      let moving=false;
+      for (const item of pile) {
+        const {el,dx,dy,delay,slide,lift}=item, t=(now-start)/1000-delay;
+        if (item.settled) continue;
+        if (motion.matches || t>.85 || (t>.45 && Math.abs(slide.x-1)<.001 && Math.abs(slide.v)<.03)) {
+          el.style.removeProperty('translate'); el.style.removeProperty('opacity');
+          item.settled=true;
+          continue;
+        }
+        moving=true;
+        if (t>0) integrate(lift,1,dt,375,25);
+        if (t>.09) integrate(slide,1,dt,187,21);
+        const f=1-slide.x;
+        el.style.opacity=Math.min(1,lift.x*2.1);
+        el.style.translate=`${dx*f}px ${dy*f+64-114*lift.x+50*slide.x}px ${-200+290*lift.x-90*slide.x}px`;
+      }
+      return moving;
+    };
+    step(start,0); animate(step);
+  }
+  // 封包时逐帧绘制离屏卡面，撕完才挂到对话框中。
+  function prime() {
+    const template=document.createElement('template');
+    template.innerHTML=`<div class="gacha-spread" role="group" aria-label="本包任务">
+      ${cards.map((k,i)=>`<button class="gacha-slot" style="--n:${i-(cards.length-1)/2}" aria-label="翻开第 ${i+1} 张">
+        <span class="gacha-tilt"><span class="gacha-flip"><span class="gacha-back"><canvas aria-hidden="true"></canvas><span class="gacha-film"></span></span>
+        ${face(k)}</span></span></button>`).join('')}</div>`;
+    deck=template.content.firstElementChild;
+    slots=Array.from(deck.querySelectorAll('.gacha-slot'));
+    painted=-1;
+    if (!motion.matches) animate(paintNext);
+  }
+  function paintNext() {
+    const first=slots[0].querySelector('canvas');
+    if (painted<0) gachaPaint(first);
+    else if (painted<slots.length) {
+      const el=slots[painted], back=el.querySelector('canvas');
+      if (painted) {
+        back.width=first.width; back.height=first.height;
+        back.getContext('2d').drawImage(first,0,0);
+      }
+      gachaPaint(el.querySelector('.gacha-art canvas'),cards[painted]);
+    }
+    return ++painted<slots.length;
+  }
+  function spread() {
+    jobs.delete(paintNext);
+    while (painted<slots.length) paintNext();
+    pack.replaceWith(deck);
+    pack=strip=art=null;
+    busy=false;
+    hint.textContent='点击翻牌，或按住横扫连翻';
+    actions.innerHTML=button('all',I.draw+'全部翻开','btn btn-primary')+button('again','再开一包');
+    slots.forEach((el,i)=>{
+      const tiltEl=el.firstElementChild;
+      el.onpointermove=e=>{ if (!sweep) tilt(tiltEl,e); };
+      el.onpointerleave=()=>flatten(tiltEl);
+      el.onpointerdown=e=>{
+        if (e.button!==0 || !e.isPrimary) return;
+        if (el.hasAttribute('data-up')) { delete el.dataset.skip; return; }
+        sweep={id:e.pointerId,el,x:e.clientX,y:e.clientY};
+        el.setPointerCapture(e.pointerId); flip(i);
+      };
+      el.onlostpointercapture=()=>{ sweep=null; };
+      el.onclick=e=>{
+        if (e.detail && el===sweep?.el) return;
+        if (!el.hasAttribute('data-up')) flip(i);
+        else if (e.detail===0 || !el.dataset.skip) inspect(cards[i]);
+        delete el.dataset.skip;
+      };
+    });
+    find('.gacha-spread').onpointermove=e=>{
+      if (sweep?.id!==e.pointerId) return;
+      // 补采样快速横扫中被合并的指针事件。
+      const dx=e.clientX-sweep.x, dy=e.clientY-sweep.y, steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/60));
+      for (let n=1;n<=steps;n++) {
+        const el=document.elementFromPoint(sweep.x+dx*n/steps,sweep.y+dy*n/steps)?.closest('.gacha-slot');
+        if (el && slots.includes(el)) flip(slots.indexOf(el));
+      }
+      sweep.x=e.clientX; sweep.y=e.clientY;
+    };
+    if (!motion.matches) deal();
+    if (!stage.querySelector('dialog[open]')) slots[0].focus({preventScroll:true});
+  }
+  function flip(i) {
+    const el=slots[i], k=cards[i];
+    if (el.hasAttribute('data-up')) return;
+    if (sweep?.el===el) el.dataset.skip='1';
+    el.setAttribute('data-up','');
+    el.setAttribute('aria-label','放大查看 '+description(k));
+    el.setAttribute('aria-haspopup','dialog');
+    find('.gacha-reader').textContent=description(k);
+    sound('flip',k.rank);
+    const kind=k.flash || k.rank==='UR'?'rare':'flip';
+    scatter(kind,el.getBoundingClientRect(),density[kind]);
+    const left=slots.filter(s=>!s.hasAttribute('data-up')).length;
+    hint.textContent=left?`还剩 ${left} 张 · 点击正面放大查看`:'点击一张任务卡，放大查看并开始做';
+    if (!left) {
+      const all=find('[data-g="all"]');
+      if (document.activeElement===all) slots[0].focus({preventScroll:true});
+      all.remove();
+    }
+  }
+  function flipAll() {
+    clearTimeout(timer);
+    const i=slots.findIndex(s=>!s.hasAttribute('data-up'));
+    if (i<0) return;
+    flip(i);
+    if (motion.matches) slots.forEach((s,j)=>flip(j));
+    else timer=setTimeout(flipAll,145);
+  }
+
+  function sheet(cls,label,html) {
+    clearTimeout(timer);
+    const dialog=document.createElement('dialog');
+    dialog.className='gacha-sheet '+cls;
+    dialog.setAttribute('aria-label',label);
+    dialog.innerHTML=html;
+    stage.appendChild(dialog);
+    dialog.onclose=()=>{ dialog.remove(); if (stage.open && !motion.matches) wake(); };
+    dialog.onclick=e=>{
+      e.stopPropagation();
+      if (e.target.closest('[data-g="back"]')) dialog.close();
+      if (e.target===dialog) {
+        const r=dialog.getBoundingClientRect();
+        if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) dialog.close();
+      }
+    };
+    dialog.showModal();
+    return dialog;
+  }
+  function inspect(k) {
+    const task=S.tasks.find(t=>t.id===k.id);
+    const dialog=sheet('gacha-detail','任务详情，'+description(k),
+      `<div class="gacha-zoom"><div class="gacha-tilt">${face(k,task?.done)}</div></div>
+      <div class="gacha-actions">${button('back','返回','gacha-link','autofocus')}${task&&!task.done?
+        button('start',I.play+'就做这张','btn btn-primary') : '<span class="gacha-link">'+(task?'已完成':'任务已删除')+'</span>'}</div>`);
+    const card=dialog.querySelector('.gacha-tilt');
+    gachaPaint(card.querySelector('canvas'),k,false,3);
+    let previousX;
+    card.onpointermove=e=>{
+      tilt(card,e);
+      if (previousX!==undefined && Math.abs(e.clientX-previousX)<card.offsetWidth*.28) return;
+      if (previousX!==undefined) sound('holo');
+      previousX=e.clientX;
+    };
+    card.onpointerleave=()=>flatten(card);
+    if (!motion.matches) card.animate([{transform:'scale(.72) rotateY(18deg)',opacity:.25},{}],{duration:290,easing:'cubic-bezier(.16,.84,.27,1.08)'});
+    const start=dialog.querySelector('[data-g="start"]');
+    if (start) start.onclick=()=>locate(task);
+  }
+  function album() {
+    const dialog=sheet('gacha-album','卡册',
+      `<div class="gacha-head"><h2>${I.book}卡册</h2><small>最近 ${record.packs.length} 包</small>
+      <div class="gacha-tools">${record.packs.length?button('clear',I.trash+'清空卡册'):''}
+      ${button('back',I.x,'gacha-link','aria-label="关闭卡册"')}</div></div>
+      <div class="gacha-history"></div>`);
+    const list=dialog.querySelector('.gacha-history');
+    let n=0;
+    function page() {
+      list.querySelector('[data-g="more"]')?.remove();
+      if (!record.packs.length) {
+        list.innerHTML='<p class="gacha-empty">卡册里还没有记录。开一包后再来看看吧。</p>';
+        return;
+      }
+      const tasks=new Map(S.tasks.map(k=>[k.id,k]));
+      for (const entry of record.packs.slice(n,n+4)) {
+        const row=document.createElement('section'), time=new Date(entry.at);
+        row.innerHTML=`<h3>${ds(time)}　${time.toTimeString().slice(0,8)}</h3><div class="gacha-row">
+          ${entry.cards.map(k=>{
+            const done=tasks.get(k.id)?.done;
+            return button('inspect',face(k,done),'gacha-mini',`aria-haspopup="dialog" aria-label="${esc(description(k))}${done?'，已完成':''}"`);
+          }).join('')}</div>`;
+        list.appendChild(row);
+        row.querySelectorAll('button').forEach((el,i)=>{
+          const k=entry.cards[i];
+          gachaPaint(el.querySelector('canvas'),k,false,1);
+          el.onclick=()=>inspect(k);
+        });
+      }
+      n+=4;
+      if (n<record.packs.length) {
+        list.insertAdjacentHTML('beforeend',button('more','查看更早记录'));
+        list.querySelector('[data-g="more"]').onclick=page;
+      }
+    }
+    page();
+    const clear=dialog.querySelector('[data-g="clear"]');
+    if (clear) clear.onclick=()=>{
+      if (!confirm('清空全部开包记录和今日计数？此操作无法撤销，待办不会改变。')) return;
+      record.packs=[]; record.total=0; persist();
+      clear.remove(); dialog.querySelector('small').textContent='最近 0 包'; page();
+      dialog.querySelector('[data-g="back"]').focus();
+    };
+  }
+  function locate(k) {
+    locating=true;
+    stage.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    stage.close();
+    ui.view='tasks'; ui.taskFilter='all'; ui.projFilter='';
+    if (skinIs('almond') || skinIs('vermilion')) ui.selectedTask=k.id;
+    if (skinIs('glassy')) {
+      const due=k.due, today=TODAY();
+      ui.glassyFolder={
+        priority:'prio:'+k.prio,
+        project:'proj:'+(glassyTaskProjKey(k)||'__none'),
+        due:'due:'+(due && due<today?'__overdue':due||'__none'),
+        status:'status:'+(due && due<today?'overdue':due && due>today?'upcoming':'today')
+      }[glassyGroupKey()];
+    }
+    render();
+    requestAnimationFrame(()=>{
+      const row=$('view').querySelector(`.item[data-task-id="${CSS.escape(k.id)}"]`);
+      if (!row) { toast('未找到这项待办',true); return; }
+      row.classList.add('gacha-hit');
+      row.querySelector('.chk')?.focus({preventScroll:true});
+      row.scrollIntoView({block:'center',inline:'nearest',behavior:motion.matches?'instant':'smooth'});
+      setTimeout(()=>row.classList.remove('gacha-hit'),2600);
+    });
+  }
+
+  let day=TODAY();
+  function refreshDay() {
+    day=TODAY(); counter();
+    if (!opened && !busy) prepare();
+  }
+  const midnight=setInterval(()=>{ if (day!==TODAY()) refreshDay(); },30000);
+  stage.onkeydown=e=>{
+    e.stopPropagation();
+    if (!opened || e.target.closest('dialog')!==stage || !slots?.includes(e.target)) return;
+    const delta=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+    if (delta) { e.preventDefault(); slots[(slots.indexOf(e.target)+delta+slots.length)%slots.length].focus(); }
+  };
+  stage.onclick=e=>{
+    const a=e.target.closest('[data-g]')?.dataset.g;
+    if (a==='close') { stage.close(); return; }
+    if (a==='audio') {
+      record.sound=!record.sound;
+      sound('toggle','SR'); persist(); return;
+    }
+    if (a==='album') { album(); return; }
+    if (!a || busy || gesture) return;
+    if (a==='shake') { shake(); return; }
+    if (a==='open') { unseal(); return; }
+    if (a==='all') { flipAll(); return; }
+    clearTimeout(timer); sweep=null;
+    if (a.startsWith('range')) scope=+a.slice(5);
+    if (a.startsWith('prio')) {
+      const p=+a.slice(4);
+      if (selected.has(p)) selected.delete(p); else selected.add(p);
+    }
+    if (a==='reset') { scope=3; priorities.forEach(p=>selected.add(p)); }
+    prepare(a==='again'||a==='reset'?'open':a);
+  };
+  stage.onclose=()=>{
+    clearTimeout(timer); clearInterval(midnight);
+    motion.removeEventListener('change',motionChange); resetFX();
+    closeAudio(audio); stage.remove();
+    if (!locating && opener?.isConnected) opener.focus({preventScroll:true});
+  };
+  counter();
+  prepare();
+  stage.showModal();
+  (find('[data-g="open"]') || actions.querySelector('button')).focus({preventScroll:true});
+}
 
 /* --- 启动 --- */
 async function openLocalWorkbench() {
