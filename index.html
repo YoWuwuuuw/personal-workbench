@@ -4195,7 +4195,7 @@ const I18N = {
     folderSame: n => `有改动待保存，请重新选择原目录「${n}」。`,
     folderLoadFail: '读取目录失败，请检查 workbench.json 后重新选择目录。',
     folderSaveFail: '保存文件失败，请检查目录和磁盘后重试。',
-    folderDownload: '下载当前数据备份', folderClose: '关闭',
+    folderDownload: '下载本页草稿（未保存）', folderClose: '关闭',
     csvSaveFail: '主数据已保存，CSV 导出失败。请关闭占用文件的程序。',
     savePending: '保存中…', saveComplete: '已保存', savePaused: '保存已暂停',
     folderCacheFail: '无法记住所选目录，下次打开时请重新选择。',
@@ -4213,6 +4213,7 @@ const I18N = {
     bkNote3: '整个页面是单个 HTML 文件，断网也能打开；需使用支持选择目录的浏览器',
     bkNote4: (t, n) => `上次备份：${t} · 当前共 ${n} 条记录`,
     neverBacked: '还没备份过',
+    backupDraftTag: '（草稿）',
 
     nudgeTitle: '该导出一次备份了',
     nudgeBody: (n, t) => `自上次备份后已新增 ${n} 条记录（共 ${t} 条）。导出一份放自己手里，换设备、清缓存都有底。`,
@@ -4244,6 +4245,11 @@ const I18N = {
     mWipeTitle: '清空全部数据',
     mWipeBody: '<b style="color:var(--danger)">这会删掉全部待办、灵感和项目，无法撤销。</b>确定继续？',
     mWipeOk: '我确定，全部清空',
+    mExportTitle: '选择备份版本',
+    mExportBody: '本页有未保存的改动，与磁盘内容不同。请选择要下载的版本。导出不会改写 workbench.json。',
+    mExportDisk: '下载磁盘已保存版（最新）',
+    mExportCurrent: '下载本页当前数据',
+    mExportUnreadable: '无法读取有效的 workbench.json。请检查目录权限和文件内容，或先下载本页当前数据。',
     mImportTitle: '导入备份',
     mImportBody: (c, t) => `文件里有 ${c} 条记录，当前页面有 ${t} 条。<br><b>覆盖</b>＝丢掉现在的，只用文件里的；<b>合并</b>＝两边都留，重复的跳过。`,
     mMerge: '合并', mReplace: '覆盖',
@@ -4257,7 +4263,8 @@ const I18N = {
     undo: '撤销', tUndone: '已撤销',
     tProjAdded: '项目已添加，可以往下面挂待办了',
     tAddTaskTo: p => `在「${p}」下加任务`,
-    tExported: n => `已导出 ${n} 条记录`,
+    tExported: (n, source) => `已导出${source === 'disk' ? '磁盘已保存版' : '本页草稿'} · ${n} 条记录`,
+    tExportFail: '备份导出失败，请重试',
     tImported: n => `导入完成，现在共 ${n} 条`,
     tImportFail: '不是有效的备份文件，请选择之前导出的 JSON',
     tSampleCleared: '示例已清空，开始记你自己的', tWiped: '已清空',
@@ -4417,8 +4424,8 @@ function updateSaveStatus(paused = false) {
 }
 
 /* ---------- 存储适配层 ---------- */
-function packBackup(data) {
-  return JSON.stringify({ app: 'personal-office-workbench', v: 1, exportedAt: new Date().toISOString(), data }, null, 2);
+function packBackup(data, source) {
+  return JSON.stringify({ app: 'personal-office-workbench', v: 1, exportedAt: new Date().toISOString(), source, data }, null, 2);
 }
 
 function unpackBackup(text) {
@@ -4561,6 +4568,21 @@ const localStorageAdapter = (() => {
   let directory, timer;
   let pending, saved, writing = false;
   let paused = false, csvErrorShown = false, lockWarningShown = false;
+  const serialize = data => JSON.stringify(data, null, 2) + "\n";
+  let directoryId, backupInfo, backupStorageKey;
+  function backupKey(data) {
+    // 部分浏览器无法提供目录唯一 ID，退回页面路径、目录名与工作台创建时间。
+    const id = directoryId || [location.pathname, directory.name, data?.meta?.created];
+    return 'personal_workbench_backup:' + JSON.stringify(id);
+  }
+  function parseBackupInfo(raw) {
+    if (!raw) return null;
+    const info = JSON.parse(raw);
+    if (Number.isFinite(info?.lastExport) && Number.isInteger(info.itemsAtExport) && info.itemsAtExport >= 0) {
+      return info;
+    }
+    return null;
+  }
 
   async function withFolderLock(handle, run) {
     let started = false;
@@ -4640,7 +4662,7 @@ const localStorageAdapter = (() => {
       data = chosen.data;
     }
     if (data) {
-      saved = JSON.stringify(data);
+      saved = serialize(data);
       loadState(data);
     } else {
       const seed = JSON.parse(document.getElementById('workbench-seed').textContent);
@@ -4648,6 +4670,13 @@ const localStorageAdapter = (() => {
       for (const table of dataTables) for (const row of seed[table]) row._s = true;
       loadState(seed);
     }
+    try { directoryId = await directory.getUniqueId?.(); } catch (e) {}
+    backupInfo = null;
+    backupStorageKey = backupKey(S);
+    try {
+      const info = parseBackupInfo(localStorage.getItem(backupStorageKey));
+      if (info) backupInfo = info;
+    } catch (e) { /* 本地存储不可用时沿用旧版备份记录。 */ }
     return true;
   }
 
@@ -4686,7 +4715,7 @@ const localStorageAdapter = (() => {
   return {
     read,
     write(instant) {
-      pending = JSON.stringify(S, null, 2) + "\n";
+      pending = serialize(S);
       clearTimeout(timer);
       updateSaveStatus(paused);
       if (paused) return;
@@ -4699,14 +4728,109 @@ const localStorageAdapter = (() => {
       updateSaveStatus();
       return flush();
     },
+    async readBackup() {
+      if (!directory) return null;
+      const data = await withFolderLock(directory, () => readDirectory(directory));
+      if (!data && !saved && S.meta.sample) return null;
+      if (!hasTables(data)) throw new Error('Invalid workbench.json');
+      return data;
+    },
+    isSampleOnly(data) {
+      // 示例目录也可能已有用户数据或被别页更新。仅纯示例且磁盘未变时直接下载本页。
+      const sample = d => d.meta?.sample && dataTables.every(key => d[key].every(row => row?._s));
+      return sample(S) && sample(data) && serialize(data) === saved;
+    },
+    hasDraft(data) {
+      // saved 是本页上次成功保存的快照。仅磁盘变化时，本页只是过期，并没有草稿。
+      const page = serialize(S);
+      return page !== saved && page !== serialize(data);
+    },
+    backupInfo() { return backupInfo || S.meta; },
+    recordBackup(data, source) {
+      backupInfo = { lastExport: Date.now(), itemsAtExport: total(data), source };
+      // 未保存草稿仅更新当前页状态，避免被丢弃的草稿条数覆盖磁盘备份基准。
+      if (!directory || source === 'draft') return;
+      try {
+        backupStorageKey = backupKey(data);
+        localStorage.setItem(backupStorageKey, JSON.stringify(backupInfo));
+      } catch (e) { /* 下载仍有效，本次备份记录仅在本页可用。 */ }
+    },
+    syncBackupItems(count, capOnly = false) {
+      const next = cur => capOnly ? Math.min(cur, count) : count;
+      if (backupInfo) {
+        backupInfo = { ...backupInfo, itemsAtExport: next(backupInfo.itemsAtExport) };
+      }
+      if (!directory) return;
+      try {
+        const key = backupKey(S);
+        const stored = parseBackupInfo(localStorage.getItem(key));
+        if (stored) {
+          stored.itemsAtExport = next(stored.itemsAtExport);
+          backupStorageKey = key;
+          localStorage.setItem(key, JSON.stringify(stored));
+        }
+      } catch (e) { /* 本地存储不可用时忽略同步。 */ }
+    },
+    clearBackupInfo() {
+      backupInfo = null;
+      if (!directory) return;
+      try {
+        if (backupStorageKey) localStorage.removeItem(backupStorageKey);
+        if (S) localStorage.removeItem(backupKey(S));
+      } catch (e) { /* 本地存储不可用时忽略清理。 */ }
+      backupStorageKey = null;
+    },
+    snapshotBackupInfo() {
+      const key = directory ? (backupStorageKey || (S ? backupKey(S) : null)) : null;
+      let stored = null;
+      if (key) {
+        try { stored = parseBackupInfo(localStorage.getItem(key)); }
+        catch (e) { stored = null; }
+      }
+      return {
+        memory: backupInfo ? { ...backupInfo } : null,
+        stored: stored ? { ...stored } : null,
+        key
+      };
+    },
+    restoreBackupInfo(snap) {
+      if (!snap) return;
+      backupInfo = snap.memory ? { ...snap.memory } : null;
+      if (!directory) return;
+      const key = snap.key || (S ? backupKey(S) : null);
+      try {
+        if (backupStorageKey && backupStorageKey !== key) {
+          localStorage.removeItem(backupStorageKey);
+        }
+        if (snap.stored && key) {
+          localStorage.setItem(key, JSON.stringify(snap.stored));
+          backupStorageKey = key;
+        } else {
+          if (key) localStorage.removeItem(key);
+          if (S) localStorage.removeItem(backupKey(S));
+          backupStorageKey = null;
+        }
+      } catch (e) { /* 本地存储不可用时忽略恢复。 */ }
+    },
     importBackup: unpackBackup,
     exportBackup: packBackup
   };
 })();
 
 const storage = localStorageAdapter;
-const total = () => S.tasks.length + S.notes.length + S.projects.length;
-const unexported = () => Math.max(0, total() - (S.meta.itemsAtExport || 0));
+const total = (data = S) => data.tasks.length + data.notes.length + data.projects.length;
+const unexported = () => Math.max(0, total() - (storage.backupInfo().itemsAtExport || 0));
+function backupTime() {
+  const { lastExport, source } = storage.backupInfo();
+  return lastExport ? clock(lastExport) + (source === 'draft' ? T('backupDraftTag') : '') : '';
+}
+function renderBackupStatus() {
+  const backedAt = backupTime();
+  $('navFoot').textContent = T('footRecords', total())
+    + (backedAt ? T('footBackedAt', backedAt) : T('footNeverBacked'));
+  const note = $('backupNote');
+  if (note) note.textContent = backedAt ? T('bkNote4', backedAt, total()) : T('neverBacked');
+}
 
 /* ---------- 昨天没做完 → 自动带到今天 ---------- */
 function rollover() {
@@ -5023,8 +5147,7 @@ function renderNav(skipGlide) {
     return `<button class="nav-item${esc(ui.view===x.k?' on':'')}" data-nav="${esc(x.k)}"${label}>${I[x.i]}<span>${x.n}</span>
       <span class="nav-count${esc(hot?' hot':'')}${esc(c?'':' zero')}">${c}</span></button>`;
   }).join('') + `<button class="nav-item" data-act="draw" aria-haspopup="dialog" aria-label="${T('navDraw')}" title="${T('navDraw')}">${I.draw}<span>${T('navDraw')}</span></button>`;
-  $('navFoot').textContent = T('footRecords', total())
-    + (S.meta.lastExport ? T('footBackedAt', clock(S.meta.lastExport)) : T('footNeverBacked'));
+  renderBackupStatus();
   // 移动端：让选中项自动滚入视野
   if (window.matchMedia('(max-width:860px)').matches) {
     const on = $('navScroll').querySelector('.nav-item.on');
@@ -5884,6 +6007,7 @@ function vReview() {
 
 /* --- 数据说明 --- */
 function vBackup() {
+  const backedAt = backupTime();
   return head(T('backupHead'), T('localBackupSub'))
   + `<div class="card"><div class="card-h">${I.db}<h2>${T('bkTitle')}</h2>
       <div class="sp"></div></div>
@@ -5893,7 +6017,7 @@ function vBackup() {
           <p>${T('bkExportDesc')}</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
             <button class="btn btn-primary" data-act="export-json">${T('bkExport')}</button>
-            <span style="font-size:12px;color:var(--text-3)">${S.meta.lastExport ? T('bkNote4', clock(S.meta.lastExport), total()) : T('neverBacked')}</span>
+            <span id="backupNote" style="font-size:12px;color:var(--text-3)">${backedAt ? T('bkNote4', backedAt, total()) : T('neverBacked')}</span>
           </div></div>
         <div class="bk"><h3>${I.up}${T('bkImport')}</h3>
           <p>${T('bkImportDesc')}</p>
@@ -5912,23 +6036,54 @@ function vBackup() {
 }
 
 /* ---------- 导出 JSON 备份 / 从 JSON 恢复 ---------- */
-function exportJSON(recordExport = true) {
+async function chooseBackup() {
+  const fallback = { n: T('mExportCurrent'), v: 'draft' };
+  const askFallback = async () =>
+    await choiceBox(T('mExportTitle'), T('mExportUnreadable'), [fallback])
+      ? { data: S, source: 'draft' } : null;
+  let disk;
+  try { disk = await storage.readBackup(); }
+  catch (e) { return askFallback(); }
+  if (!disk || storage.isSampleOnly(disk)) return { data: S, source: 'draft' };
+  if (storage.hasDraft(disk)) {
+    const source = await choiceBox(T('mExportTitle'), T('mExportBody'),
+      [{ n: T('mExportDisk'), v: 'disk' }, { n: T('folderDownload'), v: 'draft' }]);
+    if (!source) return null;
+    if (source === 'draft') return { data: S, source };
+    // 等待用户选择期间，其他标签页可能再次保存或目录内容可能变化。
+    try { disk = await storage.readBackup(); }
+    catch (e) { return askFallback(); }
+    if (!disk) return askFallback();
+  }
+  return { data: disk, source: 'disk' };
+}
+
+let exporting = false;
+async function exportJSON(recordExport = true) {
+  if (exporting) return;
+  exporting = true;
   try {
-    const blob = new Blob([storage.exportBackup(S)], { type: 'application/json' });
+    // 保存失败对话框中的应急下载只取本页，避免再次访问失效的目录。
+    const backup = recordExport ? await chooseBackup() : { data: S, source: 'draft' };
+    if (!backup) return;
+    const { data, source } = backup;
+    const blob = new Blob([storage.exportBackup(data, source)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
     const a = document.createElement('a');
-    a.href = url; a.download = `personal-workbench-${stamp}.json`;
+    a.href = url; a.download = `personal-workbench-${stamp}-${source}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     if (recordExport) {
-      S.meta.lastExport = Date.now();
-      S.meta.itemsAtExport = total();
-      save(true); render();
+      storage.recordBackup(data, source);
+      if (source === 'disk' && unexported() >= EXPORT_THRESHOLD) ui.nudgeHidden = true;
+      renderBackupStatus();
+      renderNudge();
     }
-    toast(T('tExported', total()));
-  } catch (e) { toast(T('tSaveFail'), true); }
+    toast(T('tExported', total(data), source));
+  } catch (e) { toast(T('tExportFail'), true); }
+  finally { exporting = false; }
 }
 
 function mergeBackup(data) {
@@ -5990,7 +6145,8 @@ function importJSON() {
       if (!mode) return;
       let undoId = null;
       if (mode === 'replace') {
-        undoId = pushUndo('import-replace');
+        undoId = pushUndo('import-replace', true);
+        storage.clearBackupInfo();
         S = blank();
         S.tasks = d.tasks; S.notes = d.notes; S.projects = d.projects;
       } else {
@@ -6000,6 +6156,7 @@ function importJSON() {
       normalize();
       S.meta.sample = false;
       S.meta.itemsAtExport = total();
+      if (mode === 'merge') storage.syncBackupItems(total());
       save(true); render();
       toast(T('tImported', total()), false, undoId != null ? { undoId } : undefined);
     };
@@ -6013,13 +6170,14 @@ function importJSON() {
 const UNDO_MAX = 3;
 let undoStack = [];
 let undoSeq = 0;
-function pushUndo(label) {
+function pushUndo(label, includeBackup = false) {
   if (!S) return null;
   const entry = {
     id: ++undoSeq,
     label: label || '',
     snapshot: JSON.stringify(S),
-    uiProjFilter: ui.projFilter
+    uiProjFilter: ui.projFilter,
+    ...(includeBackup ? { backup: storage.snapshotBackupInfo() } : {})
   };
   undoStack.push(entry);
   if (undoStack.length > UNDO_MAX) undoStack.shift();
@@ -6040,6 +6198,7 @@ function performUndo(entryId) {
     S = restored;
     if (entry.uiProjFilter !== undefined) ui.projFilter = entry.uiProjFilter;
     normalize();
+    if (entry.backup !== undefined) storage.restoreBackupInfo(entry.backup);
     save(true);
     render();
     toast(T('tUndone'));
@@ -6166,15 +6325,54 @@ function choiceBox(title, body, opts) {
   return new Promise(res => {
     const m = document.createElement('div');
     m.className = 'mask';
+    m.setAttribute('role', 'dialog');
+    m.setAttribute('aria-modal', 'true');
+    m.setAttribute('aria-label', title);
     m.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><p>${body}</p>
-      <div class="ma"><button class="btn" data-r="">${T('cancel')}</button>
-      ${opts.map((o,i) => `<button class="btn ${esc(i===0?'btn-primary':'')}" data-r="${esc(o.v)}">${esc(o.n)}</button>`).join('')}</div></div>`;
+      <div class="ma"><button type="button" class="btn" data-r="">${T('cancel')}</button>
+      ${opts.map((o,i) => `<button type="button" class="btn ${esc(i===0?'btn-primary':'')}" data-r="${esc(o.v)}">${esc(o.n)}</button>`).join('')}</div></div>`;
+    const app = document.querySelector('.app');
+    const wasInert = app ? app.inert : false;
+    const prev = document.activeElement;
+    let closed = false;
+    const close = val => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey, true);
+      m.remove();
+      if (app) app.inert = wasInert;
+      if (prev && typeof prev.focus === 'function' && prev.isConnected) prev.focus();
+      res(val);
+    };
+    const onKey = e => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (document.body.lastElementChild !== m) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close('');
+      } else if (e.key === 'Tab') {
+        const focusables = [...m.querySelectorAll('button:not([disabled])')];
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        const cur = document.activeElement;
+        if (e.shiftKey) {
+          if (cur === first || !m.contains(cur)) { e.preventDefault(); last.focus(); }
+        } else {
+          if (cur === last || !m.contains(cur)) { e.preventDefault(); first.focus(); }
+        }
+      }
+    };
     m.addEventListener('click', e => {
-      if (e.target === m) { m.remove(); res(''); }
+      if (e.target === m) { close(''); return; }
       const b = e.target.closest('[data-r]'); if (!b) return;
-      m.remove(); res(b.dataset.r);
+      close(b.dataset.r);
     });
+    if (app) app.inert = true;
+    document.addEventListener('keydown', onKey, true);
     document.body.appendChild(m);
+    const primary = m.querySelector('.btn-primary') || m.querySelector('button');
+    if (primary) primary.focus();
   });
 }
 function promptBox(title, val) {
@@ -6510,17 +6708,19 @@ async function act(a, el) {
     case 'nudge-later': { ui.nudgeHidden = true; render(); return; }
     case 'clear-sample': {
       if (!await confirmBox(T('mClearSampleTitle'), T('mClearSampleBody'), T('bkClearSample'), true)) return;
-      const undoId = pushUndo('clear-sample');
+      const undoId = pushUndo('clear-sample', true);
       // 只清理已有明确示例标记的记录。
       S.tasks = S.tasks.filter(x => !x._s); S.notes = S.notes.filter(x => !x._s); S.projects = S.projects.filter(x => !x._s);
       normalize();
       S.meta.sample = false; S.meta.itemsAtExport = Math.min(S.meta.itemsAtExport, total());
+      storage.syncBackupItems(total(), true);
       save(true); render(); toast(T('tSampleCleared'), false, { undoId });
       return;
     }
     case 'wipe': {
       if (!await confirmBox(T('mWipeTitle'), T('mWipeBody'), T('mWipeOk'), true)) return;
-      const undoId = pushUndo('wipe');
+      const undoId = pushUndo('wipe', true);
+      storage.clearBackupInfo();
       S = blank(); S.meta.sample = false; save(true); ui.view = 'tasks'; render(); toast(T('tWiped'), false, { undoId });
       return;
     }
