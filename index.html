@@ -6145,7 +6145,7 @@ function importJSON() {
       if (!mode) return;
       let undoId = null;
       if (mode === 'replace') {
-        undoId = pushUndo('import-replace');
+        undoId = pushUndo('import-replace', true);
         storage.clearBackupInfo();
         S = blank();
         S.tasks = d.tasks; S.notes = d.notes; S.projects = d.projects;
@@ -6170,14 +6170,14 @@ function importJSON() {
 const UNDO_MAX = 3;
 let undoStack = [];
 let undoSeq = 0;
-function pushUndo(label) {
+function pushUndo(label, includeBackup = false) {
   if (!S) return null;
   const entry = {
     id: ++undoSeq,
     label: label || '',
     snapshot: JSON.stringify(S),
     uiProjFilter: ui.projFilter,
-    backup: storage.snapshotBackupInfo()
+    ...(includeBackup ? { backup: storage.snapshotBackupInfo() } : {})
   };
   undoStack.push(entry);
   if (undoStack.length > UNDO_MAX) undoStack.shift();
@@ -6708,7 +6708,7 @@ async function act(a, el) {
     case 'nudge-later': { ui.nudgeHidden = true; render(); return; }
     case 'clear-sample': {
       if (!await confirmBox(T('mClearSampleTitle'), T('mClearSampleBody'), T('bkClearSample'), true)) return;
-      const undoId = pushUndo('clear-sample');
+      const undoId = pushUndo('clear-sample', true);
       // 只清理已有明确示例标记的记录。
       S.tasks = S.tasks.filter(x => !x._s); S.notes = S.notes.filter(x => !x._s); S.projects = S.projects.filter(x => !x._s);
       normalize();
@@ -6719,7 +6719,7 @@ async function act(a, el) {
     }
     case 'wipe': {
       if (!await confirmBox(T('mWipeTitle'), T('mWipeBody'), T('mWipeOk'), true)) return;
-      const undoId = pushUndo('wipe');
+      const undoId = pushUndo('wipe', true);
       storage.clearBackupInfo();
       S = blank(); S.meta.sample = false; save(true); ui.view = 'tasks'; render(); toast(T('tWiped'), false, { undoId });
       return;
