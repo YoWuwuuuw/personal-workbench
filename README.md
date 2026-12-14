@@ -33,13 +33,13 @@ A single-file, offline-first workbench for tasks, notes and projects — open `i
 
 按住卡包左右摇动，从任一侧横向撕开顶部封条，或直接点「开一包」。点卡背翻面、按住横扫连翻，或点「全部翻开」。再点卡面可放大检视。「就做这张」会在待办页定位并高亮该任务，任务内容与状态保持不变。键盘可用 Tab、方向键、Enter 和空格操作，Esc 逐层返回。
 
-档位取决于开包时的逾期天数（最低为 0）加上顺延次数的一半。0 分为 R，超过 0 分为 SR，达到 2 分为 SSR，达到 5 分为 UR。每张有独立 3% 的概率带虹彩烫金。档位、闪膜和优先级都不影响抽中概率。
+档位由**拖延程度**决定，不是抽卡概率——**等级越高 = 这件事拖得越久**。计算公式为 `score = 逾期天数 + 顺延次数 × 0.5`（未逾期或无截止时逾期天数计 0）：`score = 0` 为 R，`(0, 2)` 为 SR，`[2, 5)` 为 SSR，`≥ 5` 为 UR。舞台右上角「?」可随时打开「等级说明」弹层。每张另有独立 3% 的概率带虹彩烫金。档位、闪膜和优先级都不影响抽中概率。
 
 卡册按时间倒序保存最近 200 包的卡面快照，包括任务名、项目名与截止日期。完成戳以当前任务状态为准。卡册、今日包数与音效偏好只存于当前页面的浏览器本地存储 `personal_workbench_draw_v1`，不会随数据目录导出或切换。共用设备时可在卡册中清空记录。音效默认关闭。
 
 「山川志」卡面把天光、远山和近景松林分层绘制。移动指针可看画窗和烫金边缘的光色变化，标题与日期始终留在哑光纸面。松手时，没撕完的封条会弹回原位。开启系统的「减少动态效果」后，可直接开包、翻牌和选任务，跳过摇晃、粒子与视差。
 
-舞台顶部的「卡包外观」默认选中「山川志」，封包和卡背配色随页面皮肤变化。山川志保留日月、远山和松林，星穹将月相星盘与星座悬在山影上方，朱砂以日轮、飞鹤、云纹和篆印组成画面，琉璃用棱镜切面拼出水波与气泡间的游鱼。
+舞台顶部的「卡包外观」默认选中「山川志」，封包和卡背配色随页面皮肤变化。山川志保留日月、远山和松林，星穹将月相星盘与星座悬在山影上方，朱砂以日轮、飞鹤、云纹和篆印组成画面，琉璃用棱镜切面拼出水波与气泡间的游鱼。四套外观的卡面底图均随 R → SR → SSR → UR 递进：R 保持素雅简净，SR 渐入云水星点与微光，SSR 放大主景与光晕，UR 展开多层景致、强光环、星芒与金箔；下方任务信息区始终保持哑光可读。
 
 撕封前切换会重绘当前封包。开包后切换会立即更新本包所有卡的正反面，已翻开的卡保持翻开，任务、顺序、档位和闪膜都不变。卡册保留开包时的外观。若要更换整个页面的皮肤，先退出抽卡，再打开工作台的「主题外观」菜单。
 
@@ -47,9 +47,10 @@ A single-file, offline-first workbench for tasks, notes and projects — open `i
 
 | 卡包外观 | 琉璃晴 Glassy | Notion |
 | --- | --- | --- |
-| 星穹 | [封包](docs/screenshots/gacha-themes/glassy-stars-pack.jpg) · [扇形](docs/screenshots/gacha-themes/glassy-stars-fan.jpg) · [UR](docs/screenshots/gacha-themes/glassy-stars-ur.jpg) · [卡册](docs/screenshots/gacha-themes/glassy-stars-album.jpg) | [封包](docs/screenshots/gacha-themes/notion-stars-pack.jpg) · [扇形](docs/screenshots/gacha-themes/notion-stars-fan.jpg) · [UR](docs/screenshots/gacha-themes/notion-stars-ur.jpg) · [卡册](docs/screenshots/gacha-themes/notion-stars-album.jpg) |
-| 朱砂 | [封包](docs/screenshots/gacha-themes/glassy-cinnabar-pack.jpg) · [扇形](docs/screenshots/gacha-themes/glassy-cinnabar-fan.jpg) · [UR](docs/screenshots/gacha-themes/glassy-cinnabar-ur.jpg) · [卡册](docs/screenshots/gacha-themes/glassy-cinnabar-album.jpg) | [封包](docs/screenshots/gacha-themes/notion-cinnabar-pack.jpg) · [扇形](docs/screenshots/gacha-themes/notion-cinnabar-fan.jpg) · [UR](docs/screenshots/gacha-themes/notion-cinnabar-ur.jpg) · [卡册](docs/screenshots/gacha-themes/notion-cinnabar-album.jpg) |
-| 琉璃 | [封包](docs/screenshots/gacha-themes/glassy-glass-pack.jpg) · [扇形](docs/screenshots/gacha-themes/glassy-glass-fan.jpg) · [UR](docs/screenshots/gacha-themes/glassy-glass-ur.jpg) · [卡册](docs/screenshots/gacha-themes/glassy-glass-album.jpg) | [封包](docs/screenshots/gacha-themes/notion-glass-pack.jpg) · [扇形](docs/screenshots/gacha-themes/notion-glass-fan.jpg) · [UR](docs/screenshots/gacha-themes/notion-glass-ur.jpg) · [卡册](docs/screenshots/gacha-themes/notion-glass-album.jpg) |
+| 山川志 | [R–UR 递进](docs/screenshots/gacha-themes/glassy-auto-tiers.jpg) · [等级说明](docs/screenshots/gacha-themes/glassy-ranks-guide.jpg) | [展卡](docs/screenshots/gacha/17-notion-fan.png) |
+| 星穹 | [封包](docs/screenshots/gacha-themes/glassy-stars-pack.jpg) · [扇形](docs/screenshots/gacha-themes/glassy-stars-fan.jpg) · [R–UR 递进](docs/screenshots/gacha-themes/glassy-stars-tiers.jpg) · [UR](docs/screenshots/gacha-themes/glassy-stars-ur.jpg) · [卡册](docs/screenshots/gacha-themes/glassy-stars-album.jpg) | [封包](docs/screenshots/gacha-themes/notion-stars-pack.jpg) · [扇形](docs/screenshots/gacha-themes/notion-stars-fan.jpg) · [UR](docs/screenshots/gacha-themes/notion-stars-ur.jpg) · [卡册](docs/screenshots/gacha-themes/notion-stars-album.jpg) |
+| 朱砂 | [封包](docs/screenshots/gacha-themes/glassy-cinnabar-pack.jpg) · [扇形](docs/screenshots/gacha-themes/glassy-cinnabar-fan.jpg) · [R–UR 递进](docs/screenshots/gacha-themes/glassy-cinnabar-tiers.jpg) · [UR](docs/screenshots/gacha-themes/glassy-cinnabar-ur.jpg) · [卡册](docs/screenshots/gacha-themes/glassy-cinnabar-album.jpg) | [封包](docs/screenshots/gacha-themes/notion-cinnabar-pack.jpg) · [扇形](docs/screenshots/gacha-themes/notion-cinnabar-fan.jpg) · [UR](docs/screenshots/gacha-themes/notion-cinnabar-ur.jpg) · [卡册](docs/screenshots/gacha-themes/notion-cinnabar-album.jpg) |
+| 琉璃 | [封包](docs/screenshots/gacha-themes/glassy-glass-pack.jpg) · [扇形](docs/screenshots/gacha-themes/glassy-glass-fan.jpg) · [R–UR 递进](docs/screenshots/gacha-themes/glassy-glass-tiers.jpg) · [UR](docs/screenshots/gacha-themes/glassy-glass-ur.jpg) · [卡册](docs/screenshots/gacha-themes/glassy-glass-album.jpg) | [封包](docs/screenshots/gacha-themes/notion-glass-pack.jpg) · [扇形](docs/screenshots/gacha-themes/notion-glass-fan.jpg) · [UR](docs/screenshots/gacha-themes/notion-glass-ur.jpg) · [卡册](docs/screenshots/gacha-themes/notion-glass-album.jpg) |
 
 ![琉璃晴 · 扇形展卡](docs/screenshots/gacha/05-fan.png)
 
