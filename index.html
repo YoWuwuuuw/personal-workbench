@@ -3700,7 +3700,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   transform:translate(calc(var(--px,0px)*2.35),calc(var(--py,0px)*2.35)) scale(1.095)
 }
 .gacha-zoom .gacha-rank{transform:translateX(var(--px,0px));transition:transform .16s ease-out}
-.gacha-zoom .gacha-caption svg{transform:translate(var(--px,0px),var(--py,0px));transition:transform .22s ease-out}
+.gacha-zoom .gacha-compass{transform:translate(var(--px,0px),var(--py,0px));transition:transform .22s ease-out}
 .gacha-face[data-rank=SR]{--film:.34}
 .gacha-face[data-rank=SSR]{--film:.43}
 .gacha-face[data-rank=UR]{--film:.48}
@@ -3776,8 +3776,23 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   background:repeating-radial-gradient(ellipse 55% 73% at 108% 100%,transparent 0 2cqw,var(--metal) 2.2cqw 2.36cqw,transparent 2.55cqw);
   mask-image:linear-gradient(120deg,transparent 48%,#000)
 }
-.gacha-caption svg{width:19cqw;height:19cqw;position:absolute;right:5%;bottom:5%;color:var(--metal);opacity:.75;z-index:-1}
-.gacha-face[data-flash] .gacha-caption svg{display:none}
+.gacha-compass{width:19cqw;height:19cqw;position:absolute;right:5%;bottom:5%;color:var(--metal);opacity:.75;z-index:-1}
+.gacha-face[data-flash] .gacha-compass{display:none}
+.gacha-mark,.gacha-edge{position:absolute;pointer-events:none;display:block;height:auto}
+.gacha-wrap .gacha-mark{width:36%;bottom:19.8%;right:10%}
+.gacha-wrap .gacha-edge{width:83%;left:8.5%;bottom:7.5%}
+[data-ink=cinnabar] .gacha-wrap{color:#ffdc8f}
+[data-ink=glass] .gacha-wrap{color:#106d81}
+.gacha-caption:has(.gacha-mark){padding-bottom:6.5cqw}
+.gacha-caption:has(.gacha-mark):before{display:none}
+.gacha-caption :is(.gacha-mark,.gacha-edge){z-index:-1;color:#bc3823}
+[data-ink=glass] .gacha-caption :is(.gacha-mark,.gacha-edge){color:#218b9a}
+.gacha-caption .gacha-mark{width:35%;right:3%;bottom:6cqw}
+.gacha-caption .gacha-edge{width:100%;bottom:.6cqw;left:0;opacity:.75}
+.gacha-mark~.gacha-meta,.gacha-mark~.gacha-reason{align-self:flex-start;background:var(--paper)}
+.gacha-mark~.gacha-title{background:var(--paper)}
+.gacha-zoom .gacha-mark~.gacha-title{max-height:36.4cqw}
+.gacha-project .gacha-flash{margin-left:auto;flex:none;font-weight:700;color:#7a4711}
 .gacha-face[data-rank=UR] .gacha-caption{outline:.3cqw solid #b988355c;outline-offset:-2cqw}
 .gacha-project{display:flex;align-items:center;gap:3cqw;color:#554f46}
 .gacha-project span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3864,6 +3879,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   .gacha-row{grid-template-columns:repeat(2,1fr)}
   .gacha-slot[data-up] .gacha-project,.gacha-slot[data-up] .gacha-reason,.gacha-slot[data-up] .gacha-meta{font-size:6.2cqw}
   .gacha-slot[data-up] .gacha-title{-webkit-line-clamp:2;font-size:9cqw}
+  .gacha-slot .gacha-mark{width:31%}
 }
 @media(prefers-reduced-motion:reduce){
   .gacha-stage *,.gacha-sheet *{transition:none!important;animation:none!important}
@@ -3946,7 +3962,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 
 <div class="toasts" id="toasts"></div>
 
-<!-- 仅在所选目录没有 workbench.json 时加载虚构示例。 -->
+<!-- 空目录首次使用和抽卡预览共用虚构示例。 -->
 <script type="application/json" id="workbench-seed">
 {
   "v": 1,
@@ -4579,6 +4595,7 @@ function folderDialog(message, label, action) {
     };
     const dismiss = addButton(T('folderClose'), () => close(null));
     if (S) addButton(T('folderDownload'), () => exportJSON(false));
+    else addButton('体验示例抽卡', () => openGacha(true));
     const button = action ? addButton(label, async () => {
       button.disabled = true;
       dismiss.disabled = true;
@@ -7603,7 +7620,7 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
     c.restore();
   }
   function imprint(y) {
-    const n=back?3:2, step=back?75:54, r=n*step/2;
+    const n=back?3:2, step=back?75:48, r=n*step/2;
     c.save(); c.translate(180,y); c.rotate(back?0:-.065);
     c.fillStyle='#6f120e'; c.fillRect(-r-8,-r-6,r*2+18,r*2+19);
     c.strokeStyle=gold; c.lineWidth=3; c.strokeRect(-r-5,-r-5,r*2+10,r*2+10);
@@ -7639,7 +7656,7 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
     c.restore();
   }
   function collection() {
-    const y=pack?306:270;
+    const y=pack?(stars?306:276):270;
     c.fillStyle=stars ? grad(0,50,310,510,'#070a20','#232965','#07091d')
       : red ? grad(50,0,306,510,'#951910','#df3e22','#9a150e')
       : grad(0,40,300,485,'#56bfc3','#dcfff6','#86e9da','#58b8cd','#d6fff2');
@@ -7662,6 +7679,10 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
       }
       imprint(y);
       field(700,65,420);
+      if (pack) {
+        c.strokeStyle=gold; c.lineWidth=1.6;
+        c.stroke(new Path2D('M39 373h74c21 0 18-22 4-22-9 0-11 12-2 12H76c-14 0-12-17 1-16 4-23 32-19 34-4M51 381h117m-81 9h51M134 363h46'));
+      }
     } else if (stars) {
       field(650,0,540);
       constellation(20,pack?192:35,132,132,6); constellation(204,back?376:298,138,104,6);
@@ -7673,11 +7694,18 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
       }
       for (let i=0;i<21;i++) bubble(20+rand()*320,80+rand()*374,rand()*12+2);
       for (const k of [1,1.05]) {
-        const w=136*k,h=(pack?114:206)*k;
+        const w=136*k,h=(pack?75:206)*k;
         line([[180,y-h],[180+w,y],[180,y+h],[180-w,y],[180,y-h]],silver,1.6);
       }
-      prism(y,pack?85:127); refraction(y+64);
+      prism(y,pack?64:127); refraction(y+64);
       bubble(82,y-38,20); bubble(270,y+48,25);
+      if (pack) {
+        for (let i=0;i<6;i++) {
+          c.beginPath(); c.ellipse(107,386,28+i*10,4+i*3,-.14,0,tau);
+          c.strokeStyle=i%2?'#eaffffdc':'#288ca787'; c.lineWidth=1.4; c.stroke();
+        }
+        bubble(108,365,18); bubble(78,346,7); bubble(131,332,5);
+      }
     }
     const top=back?16:89, bottom=back?524:481;
     for (const d of [0,5]) {
@@ -7935,9 +7963,85 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
   }
 }
 
+// 同一套底纹供封套、卡面、放大检视和卡册引用。印色跟随纸面或封套变化。
+function gachaMotifs() {
+  const key=Array.from({length:18},(_,i)=>`M${20*i} 13V2h16v8h-11V6h7`).join('');
+  const ripple=Array.from({length:5},(_,i)=>`M0 ${6+i*2}q15 -7 30 0t30 0${'t30 0'.repeat(10)}`).join('');
+  return `<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+    <g id="gacha-cinnabar-edge" stroke="currentColor" fill="none" stroke-width="1.6">
+      <path d="${key} M0 14H360"/>
+    </g>
+    <g id="gacha-glass-edge" stroke="currentColor" fill="none" stroke-width="1.25">
+      <path d="${ripple}"/>
+    </g>
+    <g id="gacha-cinnabar-mark" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="87" cy="51" r="38" fill="currentColor" opacity=".18"/>
+      <circle cx="87" cy="51" r="42" stroke="currentColor" fill="none" stroke-width="1.2"/>
+      <path d="M4 76h40c12 0 11-12 3-12-7 0-6 7-2 7H26c-8 0-8-9-1-9 1-11 17-12 18-2M19 82h62m-40 6h23
+        M106 38h38m-29-5h16c8 0 8-8 2-8-1-8-14-9-16 0h-11" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <g transform="rotate(-9 76 57)">
+        <path d="M82 60Q95 21 130 11L119 23 127 22 108 36 119 33Q105 52 91 61Z" fill="currentColor"/>
+        <path d="M94 62l40 22m-44-19 37 23" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M14 39l20-2q7-7 15 2c16 21 34 2 52 26-20 7-32-2-47-13-7-6-12-12-20-11Z"
+          stroke="currentColor" stroke-width="1.8" fill="#fff7dd"/>
+        <path d="M32 38q7-9 14-2l-10 2-5 2-17-1Z" fill="currentColor"/>
+        <path d="M78 59Q57 49 55 29L34 1Q84 14 90 54Z" stroke="currentColor" stroke-width="1.8" fill="#fff7dd"/>
+        <path d="M73 52 34 1l19 15-7-10 19 18-6-12Q84 25 86 53L69 25l10 23-17-20Z" fill="currentColor"/>
+        <path d="M86 60Q100 60 111 70l-17-2 4 6Z" fill="currentColor"/>
+      </g>
+      <g stroke="currentColor" fill="none" stroke-width="2.2">
+        <path d="M113 79h19v20h-19ZM117 85v10h11V85m-5-2v12"/>
+      </g>
+    </g>
+    <g id="gacha-glass-mark" fill="none" stroke-linejoin="round">
+      <g stroke="currentColor" stroke-width="1.5">
+        <path d="M1 89Q25 64 59 85T148 74M12 91Q34 77 58 91T139 87M36 92Q64 107 104 100"/>
+        <circle cx="26" cy="43" r="8"/><circle cx="42" cy="24" r="4"/><circle cx="115" cy="17" r="6"/>
+        <circle cx="129" cy="72" r="3"/><path d="M21 43q0-4 5-5m85-20q0-4 4-4"/>
+      </g>
+      <g stroke="#fffdf2" stroke-width="1.2">
+        <path d="M92 57 127 29 123 50 143 58 119 66Z" fill="#4bbdb8"/>
+        <path d="M96 56 123 50 127 29Z" fill="#a5ebe0"/>
+        <path d="M96 56 143 58 119 66Z" fill="#639fc7"/>
+        <path d="M48 42 70 16 87 35 105 27 96 49Z" fill="#70d9d2"/>
+        <path d="M48 42 70 16 73 34Z" fill="#6c9bca"/>
+        <path d="M15 68Q44 25 83 37L108 56 68 80Q38 81 15 68Z" fill="#54c5ba"/>
+        <path d="M15 68 40 44 48 65Z" fill="#a1eee3"/>
+        <path d="M40 44 83 37 63 53Z" fill="#b9ede7"/>
+        <path d="M48 65 63 53 68 80Z" fill="#319797"/>
+        <path d="M63 53 83 37 108 56Z" fill="#75accf"/>
+        <path d="M63 53 108 56 68 80Z" fill="#8ce9dd"/>
+        <path d="M63 53 87 65 68 80Z" fill="#a09acf"/>
+        <path d="M46 63 64 67 57 90Z" fill="#5eaebe"/>
+        <path d="M46 63 57 90 44 79Z" fill="#ffbc8f"/>
+      </g>
+      <circle cx="33" cy="60" r="2.6" fill="#155066"/>
+      <path d="M92 5l2 9 8 2-8 2-2 9-2-9-8-2 8-2Z" fill="currentColor"/>
+    </g>
+  </defs></svg>`;
+}
+
+function gachaMotif(appearance) {
+  if (appearance!=='cinnabar' && appearance!=='glass') return '';
+  return `<svg class="gacha-mark" viewBox="0 0 150 112" aria-hidden="true"><use href="#gacha-${appearance}-mark"/></svg>
+    <svg class="gacha-edge" viewBox="0 0 360 18" aria-hidden="true"><use href="#gacha-${appearance}-edge"/></svg>`;
+}
+
 /* ---------- 抽卡 · 会话与记录（独立于工作台数据） ---------- */
-function openGacha() {
-  if (!S || document.querySelector('.gacha-stage')) return;
+function openGacha(demo=false) {
+  if ((!S && !demo) || document.querySelector('.gacha-stage')) return;
+  // 预览使用独立的示例副本和标签页卡册，始终不写入工作台或正式卡册。
+  const source=demo ? JSON.parse($('workbench-seed').textContent) : S;
+  if (demo) {
+    const offsets=[-6,-2,-1,0,2,null,5];
+    source.tasks.filter(t=>!t.done).forEach((t,i)=>{
+      const offset=offsets[i];
+      t.due=offset==null?'':shift(TODAY(),offset);
+    });
+  }
+  const projects=new Map(source.projects.map(p=>[p.id,p.name]));
+  const projName=id=>projects.get(id);
+  const albumStore=()=>demo?sessionStorage:localStorage;
   const opener = document.activeElement;
   let locating = false;
   const key = 'personal_workbench_draw_v1', motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -7949,8 +8053,8 @@ function openGacha() {
   const validTheme=t=>typeof t==='string' && Object.hasOwn(GACHA_THEMES,t) ? t : 'auto';
   let choice='auto', theme, history={};
   try {
-    choice=validTheme(localStorage.getItem(themeKey));
-    const stored=JSON.parse(localStorage.getItem(historyKey));
+    choice=validTheme(albumStore().getItem(themeKey));
+    const stored=JSON.parse(albumStore().getItem(historyKey));
     if (stored && typeof stored==='object' && !Array.isArray(stored)) history=stored;
   } catch {}
   stage.className = 'gacha-stage';
@@ -7962,7 +8066,7 @@ function openGacha() {
     `M-10 ${120+i*10}C155 ${52+i*13} 194 ${439+i*4} 455 ${370+i*9}S693 ${498+i*4} 896 ${499+i*10}
      M1610 ${100+i*10}C1430 ${120+i*10} 1480 ${399+i*5} 1200 ${310+i*10}S1030 ${511+i*12} 730 ${541+i*10}`
   ).join(' ');
-  stage.innerHTML = `<header class="gacha-bar"><h1 id="gacha-title">${I.draw}任务抽卡</h1><small></small>
+  stage.innerHTML = `<header class="gacha-bar"><h1 id="gacha-title">${I.draw}${demo?'示例抽卡':'任务抽卡'}</h1><small></small>
     <div class="gacha-themes" role="group" aria-label="卡包外观"><span>卡包外观</span>
       ${Object.entries(GACHA_THEMES).map(([id,t])=>button('theme',t.name,'gacha-choice',
         `data-ink="${id}" aria-pressed="${choice===id}"`)).join('')}</div>
@@ -7974,7 +8078,7 @@ function openGacha() {
       <path d="${contours}" stroke="currentColor" stroke-width="1" fill="none"/>
       <path d="${contours}" transform="translate(0 36)" stroke="currentColor" stroke-width=".65" fill="none"/></svg></div>
     <footer class="gacha-status"><p class="gacha-hint"></p><div class="gacha-actions"></div></footer>
-    <div class="gacha-message" role="alert"></div><div class="gacha-reader" role="status"></div>`;
+    <div class="gacha-message" role="alert"></div><div class="gacha-reader" role="status"></div>${gachaMotifs()}`;
   document.body.appendChild(stage);
   const desk = find('.gacha-desk'), actions = find('.gacha-actions'), hint = find('.gacha-hint');
   const warnings = new Map();
@@ -7986,7 +8090,7 @@ function openGacha() {
   function chooseTheme(id) {
     choice=validTheme(id);
     for (const el of stage.querySelectorAll('.gacha-choice')) el.setAttribute('aria-pressed',el.dataset.ink===choice);
-    try { localStorage.setItem(themeKey,choice); warn('theme'); }
+    try { albumStore().setItem(themeKey,choice); warn('theme'); }
     catch { warn('theme','无法保存卡包外观，本次选择仅在此窗口有效'); }
     if (opened) {
       find('.gacha-themes>span').textContent=choice===theme?'卡包外观':'下包外观';
@@ -8001,7 +8105,7 @@ function openGacha() {
       prime();
     }
   }
-  try { record = JSON.parse(localStorage.getItem(key)); } catch { warn('storage','无法读取本地卡册'); }
+  try { record = JSON.parse(albumStore().getItem(key)); } catch { warn('storage','无法读取本地卡册'); }
   if (!Array.isArray(record?.packs)) record = {packs:[], sound:false};
   record.packs = record.packs.filter(pack=>Number.isFinite(pack?.at) && Array.isArray(pack.cards) && pack.cards.length>0
     && pack.cards.every(k=>k && typeof k.id==='string' && priorities.includes(k.prio)
@@ -8019,12 +8123,13 @@ function openGacha() {
   function persist() {
     counter();
     try {
-      localStorage.setItem(key, JSON.stringify(record));
+      const store=albumStore();
+      store.setItem(key, JSON.stringify(record));
       // 开包时间关联外观，不改动卡册快照。老记录默认沿用山川志。
       if (Object.keys(history).length) {
         history=Object.fromEntries(record.packs.filter(p=>validTheme(history[p.at])!=='auto').map(p=>[p.at,history[p.at]]));
-        if (Object.keys(history).length) localStorage.setItem(historyKey,JSON.stringify(history));
-        else localStorage.removeItem(historyKey);
+        if (Object.keys(history).length) store.setItem(historyKey,JSON.stringify(history));
+        else store.removeItem(historyKey);
       }
       warn('storage');
     }
@@ -8033,7 +8138,7 @@ function openGacha() {
   function poolData() {
     const today = TODAY(), end = shift(today,6);
     const tests = [k=>k.due && k.due<today,k=>k.due===today,k=>k.due>=today && k.due<=end,()=>true];
-    const tasks = S.tasks.filter(k=>!k.done), ranked = tasks.filter(k=>selected.has(k.prio));
+    const tasks = source.tasks.filter(k=>!k.done), ranked = tasks.filter(k=>selected.has(k.prio));
     const dated = tasks.filter(tests[scope]);
     return {today, pool:ranked.filter(tests[scope]), total:tasks.length,
       counts:tests.map(test=>ranked.filter(test).length),
@@ -8355,7 +8460,7 @@ function openGacha() {
   }
   function mountPack() {
     desk.insertAdjacentHTML('beforeend',`<div class="gacha-pack" aria-hidden="true">
-      <div class="gacha-wrap"><canvas></canvas><span class="gacha-film"></span></div><div class="gacha-strip"><canvas></canvas></div></div>`);
+      <div class="gacha-wrap"><canvas></canvas>${gachaMotif(theme)}<span class="gacha-film"></span></div><div class="gacha-strip"><canvas></canvas></div></div>`);
     pack = find('.gacha-pack'); art = pack.querySelector('canvas');
     pack.dataset.ink=theme;
     gachaPaint(art,null,cards.length,2,theme);
@@ -8522,19 +8627,21 @@ function openGacha() {
   const reason = k => (k.late?'逾期 '+k.late+' 天':k.due?'未逾期':'无截止')+' · 顺延 '+k.rolls+' 次';
   const deadline = k => k.due ? k.due+' 截止' : '未设日期';
   const description = k => `${k.rank}${k.flash?' 欧气闪':''}，P${k.prio}，${k.project}，${k.title}，${deadline(k)}，${reason(k)}`;
-  function face(k,done=false) {
+  function face(k,done=false,appearance=theme) {
+    const mark=gachaMotif(appearance);
     return `<span class="gacha-face" data-rank="${esc(k.rank)}"${k.flash?' data-flash':''}>
       <span class="gacha-art"><canvas aria-hidden="true"></canvas><span class="gacha-film" aria-hidden="true"></span>
         ${!k.flash && (k.rank==='UR' || k.rank==='SSR')?'<span class="gacha-spectrum" aria-hidden="true"></span>':''}
         <span class="gacha-sheen" aria-hidden="true"></span><b class="gacha-rank">${esc(k.rank)}</b></span>
       <span class="gacha-caption">
-        <svg viewBox="0 0 60 60" aria-hidden="true" stroke="currentColor" fill="none">
+        ${mark || `<svg class="gacha-compass" viewBox="0 0 60 60" aria-hidden="true" stroke="currentColor" fill="none">
           <circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="21" stroke-dasharray="1 2"/>
           <path d="M30 1l4 23 9-7-7 9 23 4-23 4 7 9-9-7-4 23-4-23-9 7 7-9-23-4 23-4-7-9 9 7Z" fill="currentColor"/>
-        </svg>
-        <span class="gacha-project"><b style="--prio:${PRIO[k.prio].bar}">P${k.prio}</b><span>${esc(k.project)}</span></span>
+        </svg>`}
+        <span class="gacha-project"><b style="--prio:${PRIO[k.prio].bar}">P${k.prio}</b><span>${esc(k.project)}</span>
+          ${mark && k.flash?'<span class="gacha-flash">✦ 欧气闪</span>':''}</span>
         <strong class="gacha-title">${esc(k.title)}</strong>
-        <span class="gacha-meta">${esc(deadline(k))}${k.flash?'<b>✦ 欧气闪</b>':''}</span>
+        <span class="gacha-meta">${esc(deadline(k))}${!mark && k.flash?'<b>✦ 欧气闪</b>':''}</span>
         <span class="gacha-reason">${esc(reason(k))}</span>
       </span>${done?'<span class="gacha-stamp">已完成</span>':''}</span>`;
   }
@@ -8644,7 +8751,7 @@ function openGacha() {
     const kind=k.flash || k.rank==='UR'?'rare':'flip';
     scatter(kind,el.getBoundingClientRect(),density[kind]);
     const left=slots.filter(s=>!s.hasAttribute('data-up')).length;
-    hint.textContent=left?`还剩 ${left} 张 · 点击正面放大查看`:'点击一张任务卡，放大查看并开始做';
+    hint.textContent=left?`还剩 ${left} 张 · 点击正面放大查看`:demo?'点击卡面放大查看，或打开卡册回顾示例':'点击一张任务卡，放大查看并开始做';
     if (!left) {
       const all=find('[data-g="all"]');
       if (document.activeElement===all) slots[0].focus({preventScroll:true});
@@ -8680,10 +8787,10 @@ function openGacha() {
     return dialog;
   }
   function inspect(k,appearance=theme) {
-    const task=S.tasks.find(t=>t.id===k.id);
+    const task=source.tasks.find(t=>t.id===k.id);
     const dialog=sheet('gacha-detail','任务详情，'+description(k),
-      `<div class="gacha-zoom"><div class="gacha-tilt">${face(k,task?.done)}</div></div>
-      <div class="gacha-actions">${button('back','返回','gacha-link','autofocus')}${task&&!task.done?
+      `<div class="gacha-zoom"><div class="gacha-tilt">${face(k,task?.done,appearance)}</div></div>
+      <div class="gacha-actions">${button('back','返回','gacha-link','autofocus')}${demo?'':task&&!task.done?
         button('start',I.play+'就做这张','btn btn-primary') : '<span class="gacha-link">'+(task?'已完成':'任务已删除')+'</span>'}</div>`);
     const card=dialog.querySelector('.gacha-tilt');
     dialog.dataset.ink=appearance;
@@ -8714,7 +8821,7 @@ function openGacha() {
         list.innerHTML='<p class="gacha-empty">卡册里还没有记录。开一包后再来看看吧。</p>';
         return;
       }
-      const tasks=new Map(S.tasks.map(k=>[k.id,k]));
+      const tasks=new Map(source.tasks.map(k=>[k.id,k]));
       for (const entry of record.packs.slice(n,n+4)) {
         const row=document.createElement('section'), time=new Date(entry.at);
         const appearance=validTheme(history[entry.at]);
@@ -8722,7 +8829,7 @@ function openGacha() {
         row.innerHTML=`<h3>${ds(time)}　${time.toTimeString().slice(0,8)}</h3><div class="gacha-row">
           ${entry.cards.map(k=>{
             const done=tasks.get(k.id)?.done;
-            return button('inspect',face(k,done),'gacha-mini',`aria-haspopup="dialog" aria-label="${esc(description(k))}${done?'，已完成':''}"`);
+            return button('inspect',face(k,done,appearance),'gacha-mini',`aria-haspopup="dialog" aria-label="${esc(description(k))}${done?'，已完成':''}"`);
           }).join('')}</div>`;
         list.appendChild(row);
         row.querySelectorAll('button').forEach((el,i)=>{
@@ -8816,6 +8923,7 @@ function openGacha() {
   prepare();
   stage.showModal();
   (find('[data-g="open"]') || actions.querySelector('button')).focus({preventScroll:true});
+  return stage;
 }
 
 /* --- 启动 --- */
@@ -8842,7 +8950,21 @@ $('resumeSave').onclick = () => {
   return storage.resume();
 };
 $('footStore').textContent = T('localStore');
-openLocalWorkbench();
+if (location.search==='?gacha-demo') {
+  // 直达预览退出后仍隔离真实目录，选择进入工作台才走正常启动流程。
+  openGacha(true).addEventListener('close',()=>{
+    const menu=document.createElement('div');
+    menu.className='mask';
+    menu.innerHTML=`<div class="modal"><h3>示例抽卡</h3><p>示例卡册仅在本标签页中保留。</p>
+      <div class="ma"><button class="btn">打开工作台</button><button class="btn btn-primary">体验示例抽卡</button></div></div>`;
+    const [enter,replay]=menu.querySelectorAll('button');
+    enter.onclick=()=>location.replace(location.pathname);
+    replay.onclick=()=>openGacha(true);
+    document.querySelector('.app').inert=true;
+    document.body.appendChild(menu);
+    replay.focus();
+  },{once:true});
+} else openLocalWorkbench();
 </script>
 </body>
 </html>
