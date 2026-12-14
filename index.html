@@ -3548,6 +3548,8 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   color:var(--accent);opacity:.105;mask-image:linear-gradient(90deg,#000,transparent 41%,transparent 59%,#000),linear-gradient(#000 72%,transparent);
   mask-composite:intersect
 }
+.gacha-map path{transition:transform .4s ease-out}
+.gacha-map path+path{opacity:.5}
 .gacha-tally{display:flex;align-items:center;justify-content:center;gap:10px;margin:13px 0 0}
 .gacha-tally b{color:var(--text);font-weight:650}
 .gacha-status{text-align:center;padding:0 12px clamp(20px,5.5vh,56px)}
@@ -3561,34 +3563,90 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 .gacha-empty h2{margin:14px 0 8px;font:700 24px var(--font-head);color:var(--text)}
 .gacha-pack{
   position:relative;width:var(--pack-w);aspect-ratio:2/3;touch-action:none;user-select:none;cursor:grab;
-  transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
-  transition:transform .32s cubic-bezier(.22,1,.36,1);isolation:isolate;
-  filter:drop-shadow(1px 3px 2px #1319232e) drop-shadow(6px 18px 16px #141c2630)
+  transform:perspective(1100px) translateX(var(--dx,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) rotateZ(var(--rz,0deg));
+  transition:transform .26s cubic-bezier(.22,1,.36,1);transform-style:preserve-3d
 }
-.gacha-pack:active{cursor:grabbing;transition:none}
+.gacha-pack:active{cursor:grabbing}
+.gacha-pack[data-moving]{transition:none}
+.gacha-pack:before,.gacha-pack:after{
+  content:"";position:absolute;inset:13.6% 1.4% 2%;border-radius:4%;
+  transform:translateZ(-12px);background:linear-gradient(95deg,#4e5863,#ecedda 1%,#273745 3% 97%,#dfcbaa 99%,#293841);
+  box-shadow:3px 24px 26px -4px #141c2647,0 5px 8px #141c2644
+}
+.gacha-pack:after{transform:translateZ(-6px);box-shadow:none}
+.gacha-pack[data-torn]:before,.gacha-pack[data-torn]:after{display:none}
+.gacha-pack[data-torn]{pointer-events:none}
 .gacha-pack canvas,.gacha-art canvas,.gacha-back canvas{display:block;width:100%;height:100%}
 .gacha-wrap,.gacha-strip{position:absolute;inset:0}
 .gacha-wrap{clip-path:polygon(0 13%,100% 13%,98% 16%,100% 91%,100% 100%,0 100%,0 91%,2% 16%);overflow:hidden}
-.gacha-wrap:after,.gacha-back:after,.gacha-art:after{
-  content:"";pointer-events:none;position:absolute;inset:0;
-  background:radial-gradient(ellipse at var(--gx,27%) var(--gy,22%),#fff9df50,transparent 42%),
-    linear-gradient(113deg,transparent 30%,#ffe3a22e 43%,#a3e7ed50 48%,#ffe2fd30 52%,transparent 61%) var(--gx,35%) 50% / 240% 100%;
-  mix-blend-mode:screen;opacity:.65
+.gacha-wrap:before{
+  content:"";position:absolute;inset:13% 0 7%;z-index:1;pointer-events:none;
+  box-shadow:inset 0 1px #ffe7ad,inset 9px 0 7px #0916216b,inset -8px 0 6px #06172c5e;
+  background:linear-gradient(90deg,transparent 2%,#fff7e44f 3%,transparent 5% 95%,#fff6df52 97%,transparent 98%)
 }
+/* 箔层跟随入射角，彩光、高光与细纹分别混合，文字区保持哑光。 */
+.gacha-wrap,.gacha-back,.gacha-art{isolation:isolate}
+.gacha-wrap:after,.gacha-back:after,.gacha-art:after,.gacha-film,.gacha-film:before,.gacha-film:after{
+  content:"";pointer-events:none;position:absolute;inset:0
+}
+.gacha-film{
+  --bands:linear-gradient(116deg,transparent 29%,#ef91b2 35%,#ffb876 38%,#ffec84 41%,#6af5c8 44%,#71d9fe 47%,#b1a0fc 51%,#ffa4c9 54%,transparent 62%);
+  background:var(--bands) var(--gx,34%) var(--gy,45%)/223% 155%;
+  mix-blend-mode:color-dodge;opacity:var(--film,.24)
+}
+.gacha-film:before{
+  background:repeating-linear-gradient(116deg,#0006 0px,transparent 1px,#0008 3px),
+    repeating-conic-gradient(from 7deg at var(--sun,50%) var(--sky,50%),transparent 0deg,#0009 6deg,transparent 14deg);
+  mix-blend-mode:multiply
+}
+.gacha-film:after{
+  background:radial-gradient(ellipse at var(--gx,29%) var(--gy,32%),#fff 0%,transparent 36%);
+  mix-blend-mode:screen
+}
+.gacha-wrap:after,.gacha-back:after,.gacha-art:after{
+  background:radial-gradient(ellipse at var(--gx,32%) var(--gy,24%),#fffbe9a0,#fffffa16 30%,transparent 57%),
+    linear-gradient(114deg,transparent 37%,#f9fff622 45%,#fff9d766 47%,transparent 51%) var(--gx,27%) 50% / 230% 100%;
+  mix-blend-mode:screen;opacity:.48
+}
+.gacha-wrap .gacha-film{
+  --film:.27;mix-blend-mode:soft-light;
+  background:repeating-linear-gradient(91deg,#f5ffff80 0px,#16232c80 1px,transparent 2px 4px),
+    var(--bands) var(--gx,24%) 50%/200% 100%
+}
+.gacha-wrap:after{
+  background:radial-gradient(ellipse 14% 81% at var(--gx,21%) var(--gy,32%),#fcffff8f,transparent),
+    linear-gradient(97deg,transparent 28%,#fff6d53a 35%,transparent 37%,#1d24362a 45%,#d7faff60 48%,transparent 52%,#ffeebe23 69%,transparent 71%)
+      var(--gx,15%) 50%/190% 100%;
+  mix-blend-mode:hard-light;opacity:.91
+}
+.gacha-back .gacha-film{
+  --film:.31;
+  mask-image:radial-gradient(circle,#000 28%,#0009 67%,#000c)
+}
+.gacha-back .gacha-film:before{background:repeating-linear-gradient(116deg,#0005 0px,transparent 1px,#0007 3px)}
+.gacha-slot:hover .gacha-back .gacha-film{--film:.55}
 .gacha-strip{cursor:ew-resize;top:0;height:13.4%;width:100%}
-.gacha-pack .gacha-strip canvas{position:absolute;bottom:0;height:249.25%;pointer-events:none}
-.gacha-speck{position:absolute;width:6px;height:9px;pointer-events:none;background:var(--accent);z-index:8}
-.gacha-spread{width:100%;display:flex;justify-content:center;align-items:center;gap:1.25vw;touch-action:pan-y;user-select:none}
+.gacha-pack .gacha-strip canvas{position:absolute;bottom:0;height:249.25%;pointer-events:none;filter:drop-shadow(0 2px 2px #051b2a40)}
+.gacha-sparks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+.gacha-slot[data-up] .gacha-tilt:has([data-rank=UR]):before,.gacha-zoom .gacha-tilt:has([data-rank=UR]):before{
+  content:"";position:absolute;inset:-2px;border-radius:5cqw;pointer-events:none;
+  box-shadow:0 0 12px #ffdc81,0 0 34px 7px #ecab3d83,0 0 64px 8px #f2bb642e;
+  animation:gacha-aura 3.3s ease-in-out infinite alternate;opacity:.64;transform:translateZ(-2px)
+}
+@keyframes gacha-aura{from{opacity:.35}to{opacity:.95}}
+.gacha-slot[data-up] .gacha-tilt:has([data-rank=UR]):before{animation-delay:.29s;opacity:0}
+.gacha-spread{width:100%;display:flex;justify-content:center;align-items:center;gap:1.25vw;touch-action:pan-y;user-select:none;perspective:1500px}
 .gacha-slot,.gacha-zoom,.gacha-mini{width:min(17.2vw,31vh,298px);aspect-ratio:2/3;position:relative;container-type:inline-size}
 .gacha-slot{
-  --curve:calc(var(--n) * var(--n));transform:translateY(calc((var(--curve) - 1.7) * .8vw)) rotate(calc(var(--n)*3.5deg));
+  --curve:calc(var(--n) * var(--n));transform:translate3d(0,calc((var(--curve) - 1.7) * .8vw),calc(14px - var(--curve)*8px)) rotate(calc(var(--n)*3.5deg));
   transition:transform .3s cubic-bezier(.2,.85,.23,1.25);perspective:1100px
 }
-.gacha-slot:is(:hover,:focus-visible){transform:translateY(max(-2vw,-4vh)) scale(1.045);z-index:3}
+.gacha-slot:is(:hover,:focus-visible){transform:translate3d(0,max(-2vw,-4vh),62px) scale(1.015);z-index:3}
 .gacha-flip,.gacha-tilt,.gacha-back,.gacha-face{
   display:block;position:absolute;inset:0;transform-style:preserve-3d;border-radius:5cqw
 }
 .gacha-flip{transition:transform .62s cubic-bezier(.24,.74,.27,1)}
+.gacha-slot .gacha-flip,.gacha-slot .gacha-face,.gacha-slot .gacha-back,.gacha-tilt .gacha-sheen{will-change:transform}
 .gacha-tilt{transform:perspective(1050px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .16s ease-out}
 .gacha-back,.gacha-face{
   overflow:hidden;backface-visibility:hidden;box-shadow:0 1px 2px #071a2638,0 4px 6px -3px #071a2633,0 15px 30px -9px #071a2642;
@@ -3608,15 +3666,53 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 }
 .gacha-face[data-flash]{border-color:transparent;background:linear-gradient(125deg,#eec375,#fff6b8,#94e1ef,#f8abba,#ffdf78,#aff2d6,#cda3ed) border-box}
 .gacha-art{display:block;position:relative;height:42%;overflow:hidden;background:var(--metal)}
-.gacha-art:after{opacity:.42}
-.gacha-face[data-rank=UR] .gacha-art:after{opacity:.9}
-.gacha-face[data-flash] .gacha-art:after{
-  background:repeating-linear-gradient(108deg,#ff9087,#ffe583,#6de8c6,#b4b3ff,#ff9087 38%) var(--gx,20%) center/210% 100%;
-  mix-blend-mode:color-dodge;opacity:.67
+.gacha-art canvas.gacha-hills,.gacha-art canvas.gacha-pines{
+  position:absolute;inset:0;pointer-events:none;transition:transform .17s ease-out;
+  transform:translate(var(--px,0px),var(--py,0px)) scale(1.045)
 }
+.gacha-art canvas.gacha-pines{
+  transform:translate(calc(var(--px,0px)*2.35),calc(var(--py,0px)*2.35)) scale(1.095)
+}
+.gacha-zoom .gacha-rank{transform:translateX(var(--px,0px));transition:transform .16s ease-out}
+.gacha-zoom .gacha-caption svg{transform:translate(var(--px,0px),var(--py,0px));transition:transform .22s ease-out}
+.gacha-face[data-rank=SR]{--film:.34}
+.gacha-face[data-rank=SSR]{--film:.43}
+.gacha-face[data-rank=UR]{--film:.48}
+.gacha-spectrum{
+  position:absolute;inset:0;pointer-events:none;mix-blend-mode:color;opacity:.35;
+  background:linear-gradient(117deg,transparent 20%,#b0f2fb 29%,#9b7dff 33%,#fa80b8 38%,#ffce78 42%,transparent 49% 53%,
+    #6dfad8 58%,#86bfff 62%,#ac81f2 66%,#ff91b1 71%,transparent 78%) var(--gx,32%) var(--gy,44%)/206% 140%;
+  mask-image:repeating-linear-gradient(116deg,#000 0 1px,#000b 1px 3px,#0006 3px 4px)
+}
+.gacha-zoom .gacha-spectrum,.gacha-slot:is(:hover,:focus-visible) .gacha-spectrum{opacity:.77}
+.gacha-face[data-rank=SSR] .gacha-spectrum{opacity:.26}
+.gacha-art .gacha-sheen{
+  position:absolute;inset:0;pointer-events:none;contain:paint;opacity:0;
+  background:linear-gradient(115deg,transparent 31%,#cdeeff60 44%,#fffadfbc 48%,#ffb8af22 51%,transparent 63%)
+}
+.gacha-slot[data-up] .gacha-sheen,.gacha-zoom .gacha-sheen{animation:gacha-sheen .74s .12s ease-out}
+@keyframes gacha-sheen{
+  0%{transform:translateX(-82%);opacity:0}
+  25%{opacity:.93}
+  100%{transform:translateX(82%);opacity:0}
+}
+.gacha-face[data-flash]{--film:.64}
+.gacha-face[data-flash] .gacha-film{
+  mix-blend-mode:hard-light;
+  --bands:repeating-linear-gradient(113deg,#ff72b0,#ffc270,#fff8ac,#57f2c3,#80ccff,#b797ff,#ff72b0 36%)
+}
+.gacha-face[data-flash],.gacha-face[data-rank=UR]:not([data-flash]){
+  background-position:var(--gx,27%) var(--gy,44%);background-size:215% 170%
+}
+.gacha-face:after,.gacha-back:before{
+  content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;z-index:2;
+  box-shadow:inset 0 1px 1px #fffad8c2,inset 1px 0 #f7ffff75,inset 0 -2px 2px #47261338
+}
+.gacha-art:after{opacity:.37}
+.gacha-face[data-rank=UR] .gacha-art:after{opacity:.43}
 .gacha-rank{
-  position:absolute;right:4%;top:0;min-width:19%;height:17cqw;display:grid;place-items:center;padding:0 2cqw 2cqw;
-  background:linear-gradient(120deg,#ffffff7d,transparent 45%,#ffffffae),var(--metal);color:#121b26;
+  position:absolute;right:4%;top:0;min-width:19%;height:17cqw;display:grid;place-items:center;padding:0 2cqw 2cqw;z-index:1;
+  background:linear-gradient(120deg,#ffffff7d,transparent 33%,#ffffdfba 50%,transparent 60%,#ffffffae) var(--gx,35%) 50%/196% 100%,var(--metal);color:#121b26;
   font:bold 7cqw Georgia,serif;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)
 }
 .gacha-caption{
@@ -3718,6 +3814,9 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 }
 @media(prefers-reduced-motion:reduce){
   .gacha-stage *,.gacha-sheet *{transition:none!important;animation:none!important}
+  .gacha-stage .gacha-map path,.gacha-stage .gacha-tilt,.gacha-stage .gacha-pack,
+  .gacha-stage .gacha-art canvas,.gacha-stage .gacha-zoom .gacha-rank,.gacha-stage .gacha-zoom .gacha-caption svg{transform:none!important}
+  .gacha-sparks,.gacha-stage .gacha-tilt:before{display:none}
   .gacha-stage .gacha-slot,.gacha-mini:hover{transform:none}
   .gacha-stage[open],.gacha-sheet[open]{animation:gacha-fade .12s ease-out}
 }
@@ -7303,8 +7402,17 @@ function gachaPaint(canvas, card, count, scale = 2) {
   const pack = !!count, back = !card && !pack, height = card ? 222 : 540;
   canvas.width = 360 * scale;
   canvas.height = height * scale;
-  const c = canvas.getContext('2d');
+  let c = canvas.getContext('2d');
   c.scale(scale, scale);
+  // 画窗拆成天空、山水、近景三层。卡册缩略图仍在单一画布上绘制。
+  function layer(name) {
+    if (!card || scale===1) return;
+    const next=document.createElement('canvas');
+    next.className=name; next.width=canvas.width; next.height=canvas.height;
+    next.setAttribute('aria-hidden','true');
+    canvas.parentElement.insertBefore(next,canvas.parentElement.querySelector('.gacha-film'));
+    c=next.getContext('2d'); c.scale(scale,scale);
+  }
   let seed = card ? gachaHash(card.id + card.title) : 589;
   const scene = card ? seed%4 : 0;
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
@@ -7381,6 +7489,8 @@ function gachaPaint(canvas, card, count, scale = 2) {
       if (i%16) disc(x,y,rand()*.95,'#ffefcdac'); else star(x,y,rand()*3+1);
     }
     const r = card ? [24,27,19,45][scene]+card.late%8 : 44;
+    canvas.parentElement.style.setProperty('--sun',sun/3.6+'%');
+    canvas.parentElement.style.setProperty('--sky',sy/height*100+'%');
     for (let i=0;i<5;i++) disc(sun,sy,r+9+i*20,'#ffeac4a8',.65);
     for (let i=0;i<80;i++) {
       const a = Math.PI*i/40;
@@ -7423,6 +7533,7 @@ function gachaPaint(canvas, card, count, scale = 2) {
         }
       }
     }
+    layer('gacha-hills');
     for (let i=0;i<4;i++) ridge(sea-52+i*15,[13,21,7,16][scene]-i*1.8,grad(0,sea-75+i*16,0,sea+6,ink(50-i*12,35),ink(85-i*10,26,-16)),(i%2?1:-1)*.1);
     c.fillStyle=grad(0,sea,0,sea+72,scene===1?'#c9dfed':'#ffe3b3',ink(65,30,-12),ink(30),night);
     c.fillRect(0,sea,360,height-sea);
@@ -7440,6 +7551,7 @@ function gachaPaint(canvas, card, count, scale = 2) {
       }
     }
     ridge(sea+(scene===2?69:29),5,ink(18,44),-.25,scene===2?0:20);
+    layer('gacha-pines');
     ridge(sea+(scene===2?87:38),5,night,scene===1?-.27:.32,scene===2?0:53);
     if (pack) {
       c.fillStyle=grad(0,418,0,464,'transparent',night); c.fillRect(0,418,360,80);
@@ -7488,6 +7600,14 @@ function gachaPaint(canvas, card, count, scale = 2) {
       line([[x,0],[x+2.5,2.6],[x+5,0]],night,1,true);
       line([[x,height],[x+2.5,height-2.6],[x+5,height]],night,1,true);
     }
+  } else if (card && (card.rank==='UR' || card.flash)) {
+    for (let i=0;i<135;i++) {
+      const x=rand()*360, y=rand()*height;
+      if (i%12===0) {
+        disc(x,y,9,grad(x-9,y,x+9,y,'#ffdfa100','#ffeab930','#fff3cd00'));
+        star(x,y,rand()*4+3,'#fffed8');
+      } else disc(x,y,rand()*.95,i%2?'#ffefaccc':'#ffffffe0');
+    }
   }
 }
 
@@ -7514,7 +7634,8 @@ function openGacha() {
     ${button('close',I.x,'gacha-link','aria-label="关闭抽卡" title="关闭 (Esc)"')}</div></header>
     <div><div class="gacha-filters"></div><div class="gacha-tally" role="status"></div></div>
     <div class="gacha-desk"><svg class="gacha-map" aria-hidden="true" viewBox="0 0 1600 640" preserveAspectRatio="none">
-      <path d="${contours}" stroke="currentColor" stroke-width="1" fill="none"/></svg></div>
+      <path d="${contours}" stroke="currentColor" stroke-width="1" fill="none"/>
+      <path d="${contours}" transform="translate(0 36)" stroke="currentColor" stroke-width=".65" fill="none"/></svg></div>
     <footer class="gacha-status"><p class="gacha-hint"></p><div class="gacha-actions"></div></footer>
     <div class="gacha-message" role="alert"></div><div class="gacha-reader" role="status"></div>`;
   document.body.appendChild(stage);
@@ -7560,6 +7681,8 @@ function openGacha() {
     return hand;
   }
   function prepare(focus) {
+    resetFX();
+    pack=strip=art=deck=slots=null;
     const {today,pool,total,counts,nums} = poolData();
     cards = draw(pool,today);
     opened = false;
@@ -7573,6 +7696,7 @@ function openGacha() {
     find('.gacha-tally').innerHTML = `池中 ${pool.length} 项<span aria-hidden="true">·</span><b>本包 ${cards.length} 张</b>`;
     if (cards.length) {
       mountPack();
+      prime();
       hint.textContent = '按住卡包摇一摇，横向拖动封条撕开';
       actions.innerHTML = button('shake',I.shake+'摇一摇','btn') + button('open',I.draw+'开一包','btn btn-primary');
     } else {
@@ -7584,48 +7708,212 @@ function openGacha() {
     if (focus) find(`[data-g="${focus}"]`)?.focus({preventScroll:true});
   }
 
-  /* ---------- 即时合成：噪声包络与泛音 ---------- */
-  function sound(type, rank) {
+  /* ---------- 即时合成：金属摩擦、气流、晶粒与分解和弦 ---------- */
+  let master, noise, lastChime=-1, lastTear=-1;
+  function sound(type,rank,speed=0) {
     if (!record.sound) return;
     try {
-      if (!audio) audio = new AudioContext();
+      if (!audio) {
+        audio=new AudioContext();
+        master=audio.createGain();
+        master.gain.value=.72;
+        const limiter=audio.createDynamicsCompressor();
+        limiter.threshold.value=-16; limiter.ratio.value=6;
+        master.connect(limiter).connect(audio.destination);
+        noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
+        const data=noise.getChannelData(0);
+        for (let i=0;i<data.length;i++) data[i]=random()*2-1;
+      }
       if (audio.state==='suspended') audio.resume();
-      const t = audio.currentTime;
-      const [duration,freq,level] = {shake:[.11,1700,.09], tear:[.074,4100,.115], wind:[.47,960,.14], flip:[.14,1250,.14]}[type];
-      const noise = audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate);
-      const data = noise.getChannelData(0);
-      for (let i=0;i<data.length;i++) data[i] = (Math.random()*2-1)*(type==='tear' ? .6+.4*Math.sin(i*.035) : 1);
-      const source = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
-      source.buffer = noise; filter.type = 'bandpass'; filter.frequency.value = freq;
-      filter.frequency.exponentialRampToValueAtTime(freq*.24,t+duration);
-      gain.gain.setValueAtTime(.001,t);
-      gain.gain.linearRampToValueAtTime(level,t+duration*(type==='wind' ? .4 : .08));
-      gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
-      source.connect(filter).connect(gain).connect(audio.destination);
-      source.start(t);
-      const notes = {R:[],SR:[659],SSR:[659,988],UR:[659,988,1318,1661]}[rank] || [];
-      notes.forEach((f,i)=>{
-        const tone=audio.createOscillator(), vol=audio.createGain(), at=t+.06*i;
-        tone.frequency.value=f;
-        vol.gain.setValueAtTime(0,at); vol.gain.linearRampToValueAtTime(.036,at+.012);
-        vol.gain.exponentialRampToValueAtTime(.0001,at+.57);
-        tone.connect(vol).connect(audio.destination); tone.start(at); tone.stop(at+.6);
-      });
+      const t=audio.currentTime;
+      if (type==='tear' && t-lastTear<.026) return;
+      if (type==='holo' && t-lastChime<.36) return;
+      function envelope(node,at,duration,peak,attack=.007) {
+        const gain=audio.createGain();
+        gain.gain.setValueAtTime(.0001,at);
+        gain.gain.linearRampToValueAtTime(peak,at+attack);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+        node.connect(gain).connect(master);
+      }
+      function rustle(delay,duration,hz,level,attack) {
+        const source=audio.createBufferSource(), filter=audio.createBiquadFilter(), at=t+delay;
+        source.buffer=noise; filter.type='bandpass';
+        filter.frequency.setValueAtTime(hz,at);
+        filter.frequency.exponentialRampToValueAtTime(hz*.24,at+duration);
+        source.connect(filter); envelope(filter,at,duration,level,attack);
+        source.start(at,random()*.32,duration);
+      }
+      function ping(delay,hz,duration,level,to=hz) {
+        const tone=audio.createOscillator(), at=t+delay;
+        tone.frequency.setValueAtTime(hz,at);
+        tone.frequency.exponentialRampToValueAtTime(to,at+duration);
+        envelope(tone,at,duration,level);
+        tone.start(at); tone.stop(at+duration);
+      }
+      if (type==='shake') {
+        rustle(0,.16,2050,.13); rustle(.043,.098,3900,.064);
+      } else if (type==='tear') {
+        lastTear=t;
+        rustle(0,.09,2850+speed*1750,.135,.003);
+        rustle(.018,.043,6500,.059,.002);
+        if (speed>.45) ping(.012,3136,.084,.009,3600);
+      } else if (type==='wind') {
+        rustle(0,.56,1560,.2,.12); rustle(0,.15,5600,.11);
+        ping(0,180,.2,.064,64);
+        [1318,1976,2637].forEach((f,i)=>ping(.05+i*.044,f,.39,.019));
+      } else if (type==='holo') {
+        lastChime=t;
+        ping(0,1568,.31,.011,1580); ping(.048,2349,.23,.008);
+      } else {
+        rustle(0,.18,1640,.17);
+        ping(.03,290,.095,.033,114);
+        const notes={R:[],SR:[659],SSR:[659,988,1318],UR:[494,740,988,1318,1976]}[rank]||[];
+        notes.forEach((f,i)=>{
+          const delay=.14+.058*i;
+          ping(delay,f,rank==='UR' ? .89 : .56,.043);
+          ping(delay+.01,f*2.006,.32,.012);
+        });
+      }
     } catch { record.sound=false; counter(); warn('当前浏览器无法播放合成音效'); }
   }
 
-  function burst(parent,color) {
-    if (motion.matches) return;
-    for (let i=0;i<16;i++) {
-      const s = document.createElement('i'), a = i*Math.PI/8, r = 70+Math.random()*94;
-      s.className='gacha-speck';
-      s.style.cssText=`left:50%;top:22%;background:${i%2?color:'#dba659'}`;
-      parent.appendChild(s);
-      s.animate([{transform:'scale(.3)'},{opacity:1,offset:.26},
-        {transform:`translate(${r*Math.sin(a)}px,${r*Math.cos(a)+30}px) rotate(${i*91}deg) scale(.25)`,opacity:0}],
-        {duration:520+Math.random()*210,easing:'cubic-bezier(.18,.63,.28,1)'}).onfinish=()=>s.remove();
-    }
+  /* ---------- 光屑与波纹：只复用一层画布、一个帧回调 ---------- */
+  const sparks=document.createElement('canvas'), pen=sparks.getContext('2d');
+  sparks.className='gacha-sparks'; sparks.setAttribute('aria-hidden','true');
+  stage.appendChild(sparks);
+  const density={idle:20,tear:6,jet:164,flip:12,rare:44};
+  const palette=['#fc9382','#ecae45','#ffdc7b','#54c9b0','#65bde9','#9593ef','#ea98cc'];
+  const pool=Array.from({length:384},()=>({life:0}));
+  const jobs=new Set();
+  let cursor=0, frame=0, prev=0, idle=0, seed=72849, active=false;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function wake() {
+    if (!frame) frame=requestAnimationFrame(tick);
   }
+  function animate(fn) { jobs.add(fn); wake(); }
+  function particle(kind,x,y,vx,vy,size,life,color,gravity=0,delay=0) {
+    const o=pool[cursor++%pool.length];
+    Object.assign(o,{kind,x,y,vx,vy,size,life,color,gravity,age:-delay,spin:random()*6});
+    active=true;
+  }
+  function scatter(kind,b,amount,progress=0,dir=1) {
+    if (motion.matches) return;
+    const jet=kind==='jet', tear=kind==='tear', foil=jet||tear;
+    const x=b.left+b.width*(tear?(dir>0?progress:1-progress):.5);
+    const y=b.top+b.height*(foil ? .13 : .3), factor=Math.min(1,b.width/300);
+    if (!foil) {
+      particle('ring',x,y,0,0,b.width*.83,.57,kind==='rare'?'#dda23a':'#75b4c4',0,.13);
+      if (kind==='rare') particle('ring',x,y,0,0,b.width*.72,.56,'#fff2b7',0,.19);
+    }
+    for (let i=0;i<amount;i++) {
+      const a=random()*Math.PI*2, speed=(tear?180:390)*(.22+random())*factor;
+      const side=i%2?1:-1;
+      const ray=jet && i<28, band=Math.floor(i/2)%7;
+      const vx=jet?side*(ray?(i<14?1410:980)+band*25:260+random()*1210)*factor:Math.cos(a)*speed;
+      const vy=jet?(ray?(i<14?-575:-390)+band*38:(random()-.69)*825)*factor:Math.sin(a)*speed-(tear?90:10);
+      const color=jet?palette[band]:i%3?'#f3b748':'#a6c7d8';
+      const px=x+(jet?side*b.width*(ray ? .21 : random()*.44):0);
+      const type=ray?'ray':i%4===0?'star':i%3?'foil':'ember';
+      particle(type,px,y,vx,vy,(2+random()*5)*factor,(tear ? .24 : jet ? .64 : .43)+random()*.41,
+        color,jet?1180:tear?560:300,ray?0:foil?random()*.035:.13);
+    }
+    wake();
+  }
+  function renderLight(dt) {
+    const resting=pack?.isConnected && !opened && !busy && !gesture && !find('dialog[open]');
+    if (motion.matches || (!active && !resting)) return false;
+    const ratio=Math.min(1.5,devicePixelRatio), w=Math.round(innerWidth*ratio), h=Math.round(innerHeight*ratio);
+    if (sparks.width!==w || sparks.height!==h) {
+      sparks.width=w; sparks.height=h; pen.setTransform(ratio,0,0,ratio,0,0);
+    }
+    pen.clearRect(0,0,innerWidth,innerHeight);
+    if (resting && (idle-=dt)<=0) {
+      const b=pack.getBoundingClientRect();
+      idle=2.4/density.idle;
+      const x=b.left+b.width*(random()>.5?1.06+random()*.38:-.06-random()*.38);
+      particle('dust',x,b.top+b.height*(.14+random()*.92),random()*14-7,-14-random()*21,
+        1+random()*3,1.5+random()*1.7,random()>.5?'#d7a546':'#74a2ae');
+    }
+    active=false;
+    for (const o of pool) {
+      if (!o.life) continue;
+      o.age+=dt;
+      if (o.age>=o.life) { o.life=0; continue; }
+      active=true;
+      if (o.age<0) continue;
+      const t=o.age/o.life, s=o.size, tail=(1-t)**2;
+      o.vy+=o.gravity*dt;
+      o.x+=o.vx*dt; o.y+=o.vy*dt;
+      const friction=Math.exp(-dt*(o.kind==='ray'?2.1:1.65));
+      o.vx*=friction; o.vy*=friction;
+      pen.globalAlpha=Math.min(1,(1-t)*1.65);
+      pen.fillStyle=pen.strokeStyle=o.color;
+      if (o.kind==='ring') {
+        pen.globalAlpha=.87*tail; pen.lineWidth=.8+tail*4;
+        pen.beginPath(); pen.arc(o.x,o.y,s*(1-tail),0,Math.PI*2); pen.stroke();
+      } else if (o.kind==='ray' || o.kind==='ember') {
+        const length=Math.min(o.age,(o.kind==='ray' ? .38 : .075)*tail);
+        pen.globalAlpha=.94*tail; pen.lineWidth=s*.71;
+        if (o.kind==='ray') {
+          const g=pen.createLinearGradient(o.x,o.y,o.x-o.vx*length,o.y-o.vy*length);
+          g.addColorStop(0,o.color+'00'); g.addColorStop(.28,o.color); g.addColorStop(1,o.color+'00');
+          pen.strokeStyle=g;
+        }
+        pen.beginPath(); pen.moveTo(o.x,o.y);
+        pen.quadraticCurveTo(o.x-o.vx*length*.5,o.y-o.vy*length*.5,
+          o.x-o.vx*length,o.y-o.vy*length+o.gravity*length*length*.5);
+        pen.stroke(); pen.lineWidth=.6; pen.strokeStyle='#fff9d9a8'; pen.stroke();
+      } else if (o.kind==='foil') {
+        pen.save(); pen.translate(o.x,o.y); pen.rotate(o.spin+o.age*8);
+        const width=s*Math.cos(o.age*13+o.spin);
+        pen.fillRect(-width/2,-s*.75,width,s*1.5);
+        pen.fillStyle='#fffaecba'; pen.fillRect(-width/2,-s*.75,width,s*.52);
+        pen.restore();
+      } else {
+        const dust=o.kind==='dust';
+        if (dust) pen.globalAlpha=.58*Math.sin(Math.PI*t);
+        const r=s*(dust?1:1-t*.6);
+        pen.save(); pen.translate(o.x,o.y); pen.rotate(.28*Math.sin(o.spin+t*4));
+        pen.beginPath();
+        pen.moveTo(0,-r*1.5); pen.lineTo(r*.23,-r*.23); pen.lineTo(r,0); pen.lineTo(r*.23,r*.23);
+        pen.lineTo(0,r*1.5); pen.lineTo(-r*.23,r*.23); pen.lineTo(-r,0); pen.lineTo(-r*.23,-r*.23);
+        pen.closePath(); pen.fill(); pen.fillStyle='#fff4c7'; pen.fillRect(-r*.2,-r*.2,r*.4,r*.4); pen.restore();
+      }
+    }
+    pen.globalAlpha=1;
+    return active || resting;
+  }
+  function tick(now) {
+    frame=0;
+    if (!stage.open) return;
+    const dt=prev?Math.min(.05,(now-prev)/1000):1/60;
+    prev=now;
+    for (const job of jobs) if (!job(now,dt)) jobs.delete(job);
+    if (renderLight(dt) || jobs.size) wake();
+    else prev=0;
+  }
+  function resetFX() {
+    jobs.clear();
+    cancelAnimationFrame(frame); frame=prev=idle=0;
+    for (const o of pool) o.life=0;
+    active=false;
+    pen.clearRect(0,0,sparks.width,sparks.height);
+  }
+  function motionChange() {
+    if (motion.matches) {
+      for (const o of pool) o.life=0;
+      active=false; pen.clearRect(0,0,sparks.width,sparks.height);
+    }
+    wake();
+  }
+  motion.addEventListener('change',motionChange);
+  const maps=desk.querySelectorAll('.gacha-map path');
+  stage.onpointermove=e=>{
+    if (motion.matches || gesture || e.target.closest('.gacha-sheet')) return;
+    const x=e.clientX/innerWidth-.5, y=e.clientY/innerHeight-.5;
+    maps[0].style.transform=`translate(${x*14}px,${y*12}px)`;
+    maps[1].style.transform=`translate(${-x*31}px,${36-y*26}px)`;
+  };
   function tilt(el,e) {
     if (motion.matches) return;
     const b=el.getBoundingClientRect(), x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height;
@@ -7633,126 +7921,191 @@ function openGacha() {
     el.style.setProperty('--ry',(x-0.5)*22+'deg');
     el.style.setProperty('--gx',x*100+'%');
     el.style.setProperty('--gy',y*100+'%');
+    el.style.setProperty('--px',((x-.5)*3)+'%');
+    el.style.setProperty('--py',((y-.5)*3)+'%');
   }
   function flatten(el) {
-    for (const key of ['--rx','--ry','--gx','--gy']) el.style.removeProperty(key);
+    for (const key of ['--rx','--ry','--gx','--gy','--px','--py']) el.style.removeProperty(key);
   }
 
-  /* ---------- 撕封：逐列弯折，撕口分离距离由指针控制 ---------- */
-  let pack, strip, art, spring = 0;
+  /* ---------- 惯性与撕封：最多 1/240 秒一步，避免低帧率下弹簧发散 ---------- */
+  function integrate(s,target,dt,k,damping) {
+    const count=Math.ceil(dt*240);
+    for (let i=0;i<count;i++) {
+      const h=dt/count;
+      s.v+=((target-s.x)*k-s.v*damping)*h;
+      s.x+=s.v*h;
+    }
+  }
+  const rest=()=>({x:0,v:0});
+  const sway=rest(), opening=rest(), folds=Array.from({length:13},rest);
+  let pack, strip, art, target=0, progress=0, direction=1, headroom=0;
+  function measureSeal() {
+    // 封条画布为 2 倍分辨率，卷曲高度受上方计数栏约束。
+    headroom=Math.max(32,(desk.clientHeight-pack.offsetHeight-6)*360/pack.offsetWidth);
+  }
   function mountPack() {
     desk.insertAdjacentHTML('beforeend',`<div class="gacha-pack" aria-hidden="true">
-      <div class="gacha-wrap"><canvas></canvas></div><div class="gacha-strip"><canvas></canvas></div></div>`);
+      <div class="gacha-wrap"><canvas></canvas><span class="gacha-film"></span></div><div class="gacha-strip"><canvas></canvas></div></div>`);
     pack = find('.gacha-pack'); art = pack.querySelector('canvas');
     gachaPaint(art,null,cards.length);
     strip = pack.querySelector('.gacha-strip canvas');
     strip.width=720; strip.height=360;
+    target=progress=0;
+    for (const s of [sway,opening,...folds]) s.x=s.v=0;
     seal(0,1);
     pack.onpointerdown = e=>{
-      if (busy || gesture || e.button!==0) return;
-      cancelAnimationFrame(spring);
+      if (busy || gesture || e.button!==0 || !e.isPrimary) return;
       const tear = !!e.target.closest('.gacha-strip'), rect = pack.getBoundingClientRect();
+      if (tear) measureSeal();
       gesture = {id:e.pointerId,x:e.clientX,tear,p:0,dir:1,rect,last:0};
       pack.setPointerCapture(e.pointerId);
       if (!tear) sound('shake');
       flatten(pack);
+      if (tear) { progress=0; jobs.delete(flex); seal(0,1); }
     };
     pack.onpointermove = e=>{
       if (busy) return;
-      if (!gesture) { if (!e.target.closest('.gacha-strip')) tilt(pack,e); return; }
+      if (!gesture) { if (!e.target.closest('.gacha-strip') && !jobs.has(rock)) tilt(pack,e); return; }
       if (gesture.id!==e.pointerId) return;
       const g=gesture, dx=e.clientX-g.x;
       if (g.tear) {
-        if (g.p===0 && Math.abs(dx)>2) g.dir = Math.sign(dx);
-        const toEdge=g.dir>0 ? g.rect.right-g.x : g.x-g.rect.left;
-        g.p = Math.max(0,Math.min(1,g.dir*dx/Math.max(toEdge,g.rect.width*.42)));
-        seal(g.p,g.dir);
-        if (Math.abs(g.last-g.p)>.052) { sound('tear'); g.last=g.p; }
+        if (g.p===0 && Math.abs(dx)>2) g.dir=Math.sign(dx);
+        const toEdge=g.dir>0?g.rect.right-g.x:g.x-g.rect.left;
+        g.p=Math.max(0,Math.min(1,g.dir*dx/Math.max(toEdge,g.rect.width*.42)));
+        progress=g.p; direction=g.dir;
+        if (motion.matches) seal(g.p,g.dir); else animate(flex);
+        if (Math.abs(g.last-g.p)>.032) {
+          scatter('tear',g.rect,density.tear,g.p,g.dir);
+          sound('tear',null,Math.min(1,Math.abs(g.last-g.p)*9)); g.last=g.p;
+        }
         if (g.p>=.9) unseal(g.p,g.dir);
       } else if (!motion.matches) {
-        const x=Math.tanh(dx/64);
-        pack.style.transform=`perspective(900px) translateX(${x*51}px) rotateY(${x*24}deg) rotate(${x*11}deg)`;
-        pack.style.setProperty('--gx',50+47*x+'%');
+        target=Math.tanh(dx/64);
+        animate(rock);
         if (Math.abs(dx-g.last)>38) { sound('shake'); g.last=dx; }
       }
     };
-    pack.onpointerleave = ()=>{ if (!gesture) flatten(pack); };
+    pack.onpointerleave = ()=>{ if (!gesture && !jobs.has(rock)) flatten(pack); };
     pack.onlostpointercapture = e=>{
       if (!gesture || gesture.id!==e.pointerId) return;
       const g=gesture;
       gesture=null;
-      if (!g.tear) { pack.style.transform=''; flatten(pack); shake(); }
-      else if (motion.matches || !g.p) seal(0,1);
+      if (!motion.matches) wake();
+      if (!g.tear) {
+        target=0;
+        if (Math.abs(sway.x)<.08) shake(); else animate(rock);
+      } else if (motion.matches || !g.p) seal(0,1);
       else {
-        const start=performance.now();
-        function rebound(now) {
-          const t=(now-start)/440;
-          seal(t>=1 ? 0 : g.p*Math.exp(-4*t)*Math.cos(9*t),g.dir);
-          if (t<1) spring=requestAnimationFrame(rebound);
-        }
-        spring=requestAnimationFrame(rebound);
+        opening.x=progress; opening.v=0;
+        animate(flex);
       }
     };
+  }
+  function rock(now,dt) {
+    const drag=gesture && !gesture.tear;
+    integrate(sway,target,dt,drag?890:1060,drag?36:13);
+    if (motion.matches || (!drag && Math.abs(sway.x)<.008 && Math.abs(sway.v)<.19)) {
+      sway.x=sway.v=0;
+      delete pack.dataset.moving;
+      flatten(pack);
+      pack.style.removeProperty('--dx'); pack.style.removeProperty('--rz');
+      return false;
+    }
+    const x=sway.x;
+    pack.dataset.moving='';
+    pack.style.setProperty('--dx',x*48+'px');
+    pack.style.setProperty('--ry',x*23+'deg');
+    pack.style.setProperty('--rz',x*10+'deg');
+    pack.style.setProperty('--gx',50+44*x+'%');
+    return true;
+  }
+  function shake() {
+    if (busy || opened || !cards.length) return;
+    sound('shake');
+    if (motion.matches) { pack.animate([{opacity:.7},{opacity:1}],140); return; }
+    target=0; sway.v=sway.x>0?-34:34;
+    animate(rock);
+    const glint=cards.some(k=>k.rank==='UR')?'#ffbe53':cards.some(k=>k.rank==='SSR')?'#c9a2f4':'#83d9d1';
+    strip.animate([{filter:'none'},{filter:`brightness(1.65) drop-shadow(0 2px 8px ${glint})`},{filter:'none'}],440);
+  }
+  function flex(now,dt) {
+    if (!gesture?.tear && !busy) {
+      integrate(opening,0,dt,420,18);
+      progress=opening.x;
+      if (motion.matches || (Math.abs(progress)<.005 && Math.abs(opening.v)<.08)) {
+        for (const s of folds) s.x=s.v=0;
+        seal(0,1);
+        return false;
+      }
+    }
+    // 从断点往外传递拉力，内衬随铝箔卷曲，松手时保留各段的角速度。
+    let moving=false;
+    for (let i=12;i>=0;i--) {
+      const d=Math.max(0,Math.abs(progress)-i/12), s=folds[i];
+      const angle=Math.sign(progress)*Math.min(1,d*3)*(.77+.23*Math.cos(d*9));
+      integrate(s,angle*.79+(folds[i+1]?.x||0)*.21,dt,1960,53);
+      if (Math.abs(s.v)>.03 || Math.abs(angle-s.x)>.13) moving=true;
+    }
+    seal(progress,direction);
+    return !motion.matches && (moving || !gesture?.tear);
   }
   function seal(p,dir) {
     const ctx=strip.getContext('2d');
     ctx.clearRect(0,0,720,360);
     if (!p) { ctx.drawImage(art,0,0,720,142,0,216,720,142); return; }
     for (let x=0;x<720;x+=2) {
-      const s=Math.max(0,Math.abs(p)-(dir>0?x:718-x)/720);
-      const bend=motion.matches?0:Math.min(1,s*2.7);
-      const lift=Math.sign(p)*s*(motion.matches?40:166)+bend*Math.sin(s*7)*13;
-      const y=216-lift, h=142-bend*23;
+      const u=(dir>0?x:718-x)/720, d=Math.max(0,Math.abs(p)-u);
+      const segment=Math.floor(u*12), f=u*12-segment;
+      const curl=motion.matches?0:folds[segment].x*(1-f)+folds[segment+1].x*f;
+      const lift=Math.min(headroom,Math.sign(p)*d*(motion.matches?40:163)+curl*23);
+      const y=216-lift, h=142-Math.abs(curl)*43;
       ctx.drawImage(art,x,0,2,142,x,y,2,h);
-      if (s>0) {
-        ctx.fillStyle=`rgba(255,248,204,${bend*.25})`; ctx.fillRect(x,y,2,h);
-        ctx.fillStyle=`hsl(205 16% ${69+27*Math.sin(s*18)}%)`;
-        ctx.fillRect(x,y+h-2,2,3+Math.sin(x)*2+bend*10);
-        ctx.fillStyle='#fff2c7';
-        ctx.fillRect(x,352+Math.sin(x*55)*2,2,5);
-      }
+      if (!d) continue;
+      const tooth=Math.floor(u*96), rough=3*Math.sin(tooth*79)+1.6*Math.sin(tooth*11);
+      ctx.fillStyle=`rgba(255,248,204,${Math.abs(curl)*.21})`; ctx.fillRect(x,y,2,h);
+      const depth=4+Math.abs(curl)*26+rough;
+      ctx.fillStyle=`hsl(205 16% ${67+26*Math.sin(curl*8+d*11)}%)`;
+      ctx.fillRect(x,y+h-2,2,depth);
+      ctx.fillStyle='#fffcdd'; ctx.fillRect(x,y+h+depth-4,2,2);
+      ctx.fillStyle='#d9e6ee'; ctx.fillRect(x,351+rough,2,8-rough);
+      ctx.fillStyle='#fff2c7'; ctx.fillRect(x,351+rough,2,2);
     }
-  }
-  function shake() {
-    if (busy || opened || !cards.length) return;
-    sound('shake');
-    if (motion.matches) { pack.animate([{opacity:.7},{opacity:1}],140); return; }
-    pack.getAnimations().forEach(a=>a.cancel());
-    pack.animate([0,-1,.84,-.57,.29,-.12,0].map(x=>({
-      transform:`perspective(850px) translateX(${x*25}px) translateY(${-Math.abs(x)*11}px) rotateY(${x*23}deg) rotate(${x*8}deg)`
-    })),{duration:510,easing:'ease-out'});
-    const glint=cards.some(k=>k.rank==='UR')?'#ffbe53':cards.some(k=>k.rank==='SSR')?'#c9a2f4':'#83d9d1';
-    strip.animate([{filter:'none'},{filter:`brightness(1.65) drop-shadow(0 2px 8px ${glint})`},{filter:'none'}],440);
   }
   function unseal(p=0,dir=1) {
     if (busy || opened || !cards.length) return;
     if (TODAY()!==day) { refreshDay(); if (!cards.length) return; }
     busy=true; gesture=null;
-    cancelAnimationFrame(spring);
-    pack.getAnimations().forEach(a=>a.cancel());
-    pack.style.transform=''; flatten(pack);
+    jobs.delete(rock); jobs.delete(flex);
+    pack.removeAttribute('style'); delete pack.dataset.moving;
+    measureSeal();
     sound('tear');
-    const start=performance.now();
-    function rip(now) {
-      if (!stage.open) return;
-      const t=motion.matches?1:Math.min(1,(now-start)/(90+(1-p)*250));
-      seal(p+(1-p)*t,dir);
-      if (t<1) { spring=requestAnimationFrame(rip); return; }
+    const start=performance.now(), rect=pack.getBoundingClientRect();
+    animate((now,dt)=>{
+      const t=motion.matches?1:Math.min(1,(now-start)/(110+(1-p)*265));
+      progress=p+(1-p)*t; direction=dir;
+      if (!motion.matches) flex(now,dt);
+      if (t<1) {
+        scatter('tear',rect,density.tear,progress,dir);
+        sound('tear',null,.42+.58*t);
+        return true;
+      }
       opened=true;
       record.total=todayCount()+1; record.day=TODAY();
       record.packs.unshift({at:Date.now(),cards});
       record.packs.length=Math.min(200,record.packs.length);
       persist();
       sound('wind');
-      if (motion.matches) { spread(); return; }
-      burst(desk,'var(--accent)');
-      pack.querySelector('.gacha-strip').animate([{}, {transform:`translate(${dir*51}%,-90%) rotate(${dir*31}deg)`,opacity:0}],{duration:390,fill:'forwards'});
+      if (motion.matches) { spread(); return false; }
+      scatter('jet',rect,density.jet);
+      pack.dataset.torn='';
+      pack.querySelector('.gacha-strip').animate([{}, {transform:`translate(${dir*81}%,61%) rotate(${-dir*11}deg)`,opacity:0}],{duration:350,fill:'forwards'});
       pack.querySelector('.gacha-wrap').animate([{}, {transform:'translateY(4%) scaleX(1.05)',offset:.28},
-        {transform:'translateY(52%) scale(.89)',opacity:0}],{duration:370,fill:'forwards'}).onfinish=()=>{
+        {transform:'translateY(min(13%,54px)) scale(.89)',opacity:0}],{duration:370,fill:'forwards'}).onfinish=()=>{
         if (stage.open) spread();
       };
-    }
-    spring=requestAnimationFrame(rip);
+      return false;
+    });
   }
 
   /* ---------- 扇形、连翻和检视 ---------- */
@@ -7760,7 +8113,9 @@ function openGacha() {
   const description = k => `${k.rank}${k.flash?' 欧气闪':''}，P${k.prio}，${k.project}，${k.title}，${k.due}，${reason(k)}`;
   function face(k,done=false) {
     return `<span class="gacha-face" data-rank="${esc(k.rank)}"${k.flash?' data-flash':''}>
-      <span class="gacha-art"><canvas aria-hidden="true"></canvas><b class="gacha-rank">${esc(k.rank)}</b></span>
+      <span class="gacha-art"><canvas aria-hidden="true"></canvas><span class="gacha-film" aria-hidden="true"></span>
+        ${!k.flash && (k.rank==='UR' || k.rank==='SSR')?'<span class="gacha-spectrum" aria-hidden="true"></span>':''}
+        <span class="gacha-sheen" aria-hidden="true"></span><b class="gacha-rank">${esc(k.rank)}</b></span>
       <span class="gacha-caption">
         <svg viewBox="0 0 60 60" aria-hidden="true" stroke="currentColor" fill="none">
           <circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="21" stroke-dasharray="1 2"/>
@@ -7772,29 +8127,70 @@ function openGacha() {
         <span class="gacha-reason">${esc(reason(k))}</span>
       </span>${done?'<span class="gacha-stamp">已完成</span>':''}</span>`;
   }
-  let slots, sweep, timer;
-  function spread() {
-    pack.remove();
-    busy=false;
-    desk.insertAdjacentHTML('beforeend',`<div class="gacha-spread" role="group" aria-label="本包任务">
+  let slots, sweep, timer, deck, painted;
+  function deal() {
+    const table=desk.getBoundingClientRect(), start=performance.now();
+    const pile=slots.map((el,i)=>{
+      const b=el.getBoundingClientRect();
+      return {el, dx:table.left+table.width/2-b.left-b.width/2, dy:table.top+table.height/2-b.top-b.height/2,
+        delay:i*.046, slide:rest(), lift:rest()};
+    });
+    const step=(now,dt)=>{
+      let moving=false;
+      for (const item of pile) {
+        const {el,dx,dy,delay,slide,lift}=item, t=(now-start)/1000-delay;
+        if (item.settled) continue;
+        if (motion.matches || t>.85 || (t>.45 && Math.abs(slide.x-1)<.001 && Math.abs(slide.v)<.03)) {
+          el.style.removeProperty('translate'); el.style.removeProperty('opacity');
+          item.settled=true;
+          continue;
+        }
+        moving=true;
+        if (t>0) integrate(lift,1,dt,375,25);
+        if (t>.09) integrate(slide,1,dt,187,21);
+        const f=1-slide.x;
+        el.style.opacity=Math.min(1,lift.x*2.1);
+        el.style.translate=`${dx*f}px ${dy*f+64-114*lift.x+50*slide.x}px ${-200+290*lift.x-90*slide.x}px`;
+      }
+      return moving;
+    };
+    step(start,0); animate(step);
+  }
+  // 封包时逐帧绘制离屏卡面，撕完才挂到对话框中。
+  function prime() {
+    const template=document.createElement('template');
+    template.innerHTML=`<div class="gacha-spread" role="group" aria-label="本包任务">
       ${cards.map((k,i)=>`<button class="gacha-slot" style="--n:${i-(cards.length-1)/2}" aria-label="翻开第 ${i+1} 张">
-        <span class="gacha-tilt"><span class="gacha-flip"><span class="gacha-back"><canvas aria-hidden="true"></canvas></span>
-        ${face(k)}</span></span></button>`).join('')}</div>`);
-    slots=Array.from(desk.querySelectorAll('.gacha-slot'));
+        <span class="gacha-tilt"><span class="gacha-flip"><span class="gacha-back"><canvas aria-hidden="true"></canvas><span class="gacha-film"></span></span>
+        ${face(k)}</span></span></button>`).join('')}</div>`;
+    deck=template.content.firstElementChild;
+    slots=Array.from(deck.querySelectorAll('.gacha-slot'));
+    painted=-1;
+    if (!motion.matches) animate(paintNext);
+  }
+  function paintNext() {
+    const first=slots[0].querySelector('canvas');
+    if (painted<0) gachaPaint(first);
+    else if (painted<slots.length) {
+      const el=slots[painted], back=el.querySelector('canvas');
+      if (painted) {
+        back.width=first.width; back.height=first.height;
+        back.getContext('2d').drawImage(first,0,0);
+      }
+      gachaPaint(el.querySelector('.gacha-art canvas'),cards[painted]);
+    }
+    return ++painted<slots.length;
+  }
+  function spread() {
+    jobs.delete(paintNext);
+    while (painted<slots.length) paintNext();
+    pack.replaceWith(deck);
+    pack=strip=art=null;
+    busy=false;
     hint.textContent='点击翻牌，或按住横扫连翻';
     actions.innerHTML=button('all',I.draw+'全部翻开','btn btn-primary')+button('again','再开一包');
-    const first=slots[0].querySelector('canvas');
-    gachaPaint(first);
     slots.forEach((el,i)=>{
-      const back=el.querySelector('canvas'), tiltEl=el.firstElementChild;
-      if (i) { back.width=first.width; back.height=first.height; back.getContext('2d').drawImage(first,0,0); }
-      gachaPaint(el.querySelector('.gacha-art canvas'),cards[i]);
-      if (!motion.matches) {
-        const dx=desk.clientWidth/2-el.offsetLeft-el.offsetWidth/2;
-        el.animate([{transform:`translate(${dx}px,15%) scale(.76)`,opacity:0},
-          {transform:`translate(${dx*.95}px,-10%) scale(.97)`,opacity:1,offset:.26},{}],
-          {duration:620,delay:i*52,fill:'backwards',easing:'cubic-bezier(.2,.75,.23,1.06)'});
-      }
+      const tiltEl=el.firstElementChild;
       el.onpointermove=e=>{ if (!sweep) tilt(tiltEl,e); };
       el.onpointerleave=()=>flatten(tiltEl);
       el.onpointerdown=e=>{
@@ -7821,6 +8217,7 @@ function openGacha() {
       }
       sweep.x=e.clientX; sweep.y=e.clientY;
     };
+    if (!motion.matches) deal();
     if (!stage.querySelector('dialog[open]')) slots[0].focus({preventScroll:true});
   }
   function flip(i) {
@@ -7832,11 +8229,8 @@ function openGacha() {
     el.setAttribute('aria-haspopup','dialog');
     find('.gacha-reader').textContent=description(k);
     sound('flip',k.rank);
-    if (k.flash || k.rank==='UR') {
-      burst(el,'#8ababc');
-      if (!motion.matches) el.querySelector('.gacha-art').animate(
-        [{filter:'brightness(1.55) saturate(1.4)'},{filter:'none'}],{delay:170,duration:570,easing:'ease-out'});
-    }
+    const kind=k.flash || k.rank==='UR'?'rare':'flip';
+    scatter(kind,el.getBoundingClientRect(),density[kind]);
     const left=slots.filter(s=>!s.hasAttribute('data-up')).length;
     hint.textContent=left?`还剩 ${left} 张 · 点击正面放大查看`:'点击一张任务卡，放大查看并开始做';
     if (!left) {
@@ -7860,7 +8254,7 @@ function openGacha() {
     dialog.setAttribute('aria-label',label);
     dialog.innerHTML=html;
     stage.appendChild(dialog);
-    dialog.onclose=()=>dialog.remove();
+    dialog.onclose=()=>{ dialog.remove(); if (stage.open && !motion.matches) wake(); };
     dialog.onclick=e=>{
       e.stopPropagation();
       if (e.target.closest('[data-g="back"]')) dialog.close();
@@ -7880,7 +8274,13 @@ function openGacha() {
         button('start',I.play+'就做这张','btn btn-primary') : '<span class="gacha-link">'+(task?'已完成':'任务已删除')+'</span>'}</div>`);
     const card=dialog.querySelector('.gacha-tilt');
     gachaPaint(card.querySelector('canvas'),k,false,3);
-    card.onpointermove=e=>tilt(card,e);
+    let previousX;
+    card.onpointermove=e=>{
+      tilt(card,e);
+      if (previousX!==undefined && Math.abs(e.clientX-previousX)<card.offsetWidth*.28) return;
+      if (previousX!==undefined) sound('holo');
+      previousX=e.clientX;
+    };
     card.onpointerleave=()=>flatten(card);
     if (!motion.matches) card.animate([{transform:'scale(.72) rotateY(18deg)',opacity:.25},{}],{duration:290,easing:'cubic-bezier(.16,.84,.27,1.08)'});
     const start=dialog.querySelector('[data-g="start"]');
@@ -7970,13 +8370,17 @@ function openGacha() {
   stage.onclick=e=>{
     const a=e.target.closest('[data-g]')?.dataset.g;
     if (a==='close') { stage.close(); return; }
-    if (a==='audio') { record.sound=!record.sound; persist(); sound('flip','SR'); return; }
+    if (a==='audio') {
+      record.sound=!record.sound;
+      if (master) master.gain.setTargetAtTime(record.sound ? .72 : 0,audio.currentTime,.009);
+      sound('flip','SR'); persist(); return;
+    }
     if (a==='album') { album(); return; }
     if (!a || busy || gesture) return;
     if (a==='shake') { shake(); return; }
     if (a==='open') { unseal(); return; }
     if (a==='all') { flipAll(); return; }
-    clearTimeout(timer); cancelAnimationFrame(spring); sweep=null;
+    clearTimeout(timer); sweep=null;
     if (a.startsWith('range')) scope=+a.slice(5);
     if (a.startsWith('prio')) {
       const p=+a.slice(4);
@@ -7986,7 +8390,8 @@ function openGacha() {
     prepare(a==='again'||a==='reset'?'open':a);
   };
   stage.onclose=()=>{
-    clearTimeout(timer); clearInterval(midnight); cancelAnimationFrame(spring);
+    clearTimeout(timer); clearInterval(midnight);
+    motion.removeEventListener('change',motionChange); resetFX();
     audio?.close(); stage.remove();
   };
   counter();

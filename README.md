@@ -35,7 +35,11 @@ A single-file, offline-first workbench for tasks, notes and projects — open `i
 
 卡册按时间倒序保存最近 200 包的卡面快照，包括任务名、项目名与截止日期。完成戳以当前任务状态为准。卡册、今日包数与音效偏好只存于当前页面的浏览器本地存储 `personal_workbench_draw_v1`，不会随数据目录导出或切换。共用设备时可在卡册中清空记录。音效默认关闭。
 
+「山川志」卡面把天光、远山和近景松林分层绘制。移动指针可看画窗和烫金边缘的光色变化，标题与日期始终留在哑光纸面。松手时，没撕完的封条会弹回原位。开启系统的「减少动态效果」后，可直接开包、翻牌和选任务，跳过摇晃、粒子与视差。
+
 ![琉璃晴 · 扇形展卡](docs/screenshots/gacha/05-fan.png)
+
+[撕封瞬间](docs/screenshots/gacha/14-jet.png) · [翻牌波纹](docs/screenshots/gacha/15-wave.png) · [UR 欧气闪](docs/screenshots/gacha/16-ur-holo.png) · [Notion 展卡](docs/screenshots/gacha/17-notion-fan.png) · [UR 放大检视](docs/screenshots/gacha/18-ur-inspect.png)
 
 [查看六套皮肤、撕封、翻牌、放大与卡册截图](docs/screenshots/gacha/)
 
