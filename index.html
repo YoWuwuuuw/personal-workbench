@@ -3504,7 +3504,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   position:fixed;inset:0;margin:auto;padding:0;border:none;max-width:none;max-height:none;
   color:var(--text);background:var(--bg);overscroll-behavior:contain;font-variant-numeric:tabular-nums
 }
-.gacha-stage{width:100%;height:100%;background:inherit;isolation:isolate}
+.gacha-stage{width:100%;height:100%;overflow:auto;background:inherit;isolation:isolate}
 .gacha-stage::backdrop{background:var(--bg)}
 .gacha-stage[open]{display:grid;grid-template-rows:auto auto 1fr auto}
 .gacha-stage button:focus-visible,.gacha-sheet button:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
@@ -3774,6 +3774,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 [data-skin="litho"] .gacha-group{border-bottom:1px solid var(--line-soft);padding-bottom:6px}
 @media(max-width:900px){
   .gacha-filters{flex-direction:column;gap:8px}
+  .gacha-desk:has(.gacha-spread){min-height:auto}
   .gacha-spread{flex-wrap:wrap;gap:14px 2vw;padding:28px 0}
   .gacha-slot{width:min(29vw,22vh);transform:rotate(calc(var(--n)*2deg))}
   .gacha-slot:is(:hover,:focus-visible){transform:translateY(-3px)}
@@ -5440,9 +5441,13 @@ function glassyStatusBuckets(arr) {
   ].filter(g => g.tasks.length > 0);
 }
 
+function glassyGroupKey() {
+  return ['status','project','priority','due'].includes(ui.glassyGroup) ? ui.glassyGroup : 'priority';
+}
+
 function glassyFolderDeck(arr) {
   const tones = ['mint', 'blue', 'lav', 'cream', 'peach'];
-  const activeGroup = (ui.glassyGroup === 'status' || ui.glassyGroup === 'project' || ui.glassyGroup === 'priority' || ui.glassyGroup === 'due') ? ui.glassyGroup : 'priority';
+  const activeGroup = glassyGroupKey();
   const groups = [];
 
   if (activeGroup === 'priority') {
@@ -5648,7 +5653,7 @@ function vTasks() {
   const openProjs = S.projects.filter(p => p.status !== 'done');
   const board = skinIs('almond');
   const isGlassy = skinIs('glassy');
-  const glassyActiveGroup = (ui.glassyGroup === 'status' || ui.glassyGroup === 'project' || ui.glassyGroup === 'priority' || ui.glassyGroup === 'due') ? ui.glassyGroup : 'priority';
+  const glassyActiveGroup = glassyGroupKey();
   if (isGlassy) {
     if (glassyActiveGroup === 'project' && ui.glassyMode !== 'cards' && pf) {
       ui.glassyFolder = 'proj:' + pf;
@@ -6204,7 +6209,7 @@ function patchTaskToggle(k) {
 
   const isGlassy = skinIs('glassy');
   const t = TODAY();
-  const g = (ui.glassyGroup === 'status' || ui.glassyGroup === 'project' || ui.glassyGroup === 'priority' || ui.glassyGroup === 'due') ? ui.glassyGroup : 'priority';
+  const g = glassyGroupKey();
   if (isGlassy) {
     // 按状态分组或按日期中的逾期项切换完成态会跨文件夹移动，交由静默重绘处理
     if (g === 'status') return false;
@@ -7397,6 +7402,25 @@ function gachaHash(s) {
   return h >>> 0;
 }
 
+// 细颗粒只绘制一次，按原画的密度平铺到封包、卡背和各尺寸卡面。
+let gachaGrain;
+function gachaGrainPattern(c) {
+  if (gachaGrain) return gachaGrain;
+  const tile=document.createElement('canvas'), size=96;
+  tile.width=tile.height=size*2;
+  const ctx=tile.getContext('2d');
+  ctx.scale(2,2);
+  let seed=589;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for (let i=0;i<size*size*44/360;i++) {
+    ctx.fillStyle=rand()<.5?'#fff8ea18':'#100c131d';
+    ctx.fillRect(rand()*size,rand()*size,rand()*1.6,.8);
+  }
+  gachaGrain=c.createPattern(tile,'repeat');
+  gachaGrain.setTransform(new DOMMatrix().scale(.5));
+  return gachaGrain;
+}
+
 // 插画的随机序列只取决于数据，不消耗抽卡随机数。
 function gachaPaint(canvas, card, count, scale = 2) {
   const pack = !!count, back = !card && !pack, height = card ? 222 : 540;
@@ -7488,7 +7512,7 @@ function gachaPaint(canvas, card, count, scale = 2) {
       const x=rand()*360, y=sea-55-rand()*190;
       if (i%16) disc(x,y,rand()*.95,'#ffefcdac'); else star(x,y,rand()*3+1);
     }
-    const r = card ? [24,27,19,45][scene]+card.late%8 : 44;
+    const r = card ? [24,27,19,45][scene]+(Number.isFinite(card.late)?card.late:0)%8 : 44;
     canvas.parentElement.style.setProperty('--sun',sun/3.6+'%');
     canvas.parentElement.style.setProperty('--sky',sy/height*100+'%');
     for (let i=0;i<5;i++) disc(sun,sy,r+9+i*20,'#ffeac4a8',.65);
@@ -7588,10 +7612,8 @@ function gachaPaint(canvas, card, count, scale = 2) {
     }
   }
   // 细颗粒与不规则镜面高光。
-  for (let i=0;i<height*44;i++) {
-    c.fillStyle = rand()<.5?'#fff8ea18':'#100c131d';
-    c.fillRect(rand()*360,rand()*height,rand()*1.6,.8);
-  }
+  c.fillStyle=gachaGrainPattern(c);
+  c.fillRect(0,0,360,height);
   if(pack) {
     c.fillStyle=grad(0,0,369,12,'#05102848','#e4fdff17','#00091322','#ffefdd0e','#d1ffff28','#020c1d55','#fffaf522','#01142525');
     c.fillRect(0,0,360,height);
@@ -7601,6 +7623,8 @@ function gachaPaint(canvas, card, count, scale = 2) {
       line([[x,height],[x+2.5,height-2.6],[x+5,height]],night,1,true);
     }
   } else if (card && (card.rank==='UR' || card.flash)) {
+    // 跳过旧版每粒使用的四次随机数，保持同一张卡的星光位置不变。
+    for (let i=0;i<height*44*4;i++) rand();
     for (let i=0;i<135;i++) {
       const x=rand()*360, y=rand()*height;
       if (i%12===0) {
@@ -7614,6 +7638,8 @@ function gachaPaint(canvas, card, count, scale = 2) {
 /* ---------- 抽卡 · 会话与记录（独立于工作台数据） ---------- */
 function openGacha() {
   if (!S || document.querySelector('.gacha-stage')) return;
+  const opener = document.activeElement;
+  let locating = false;
   const key = 'personal_workbench_draw_v1', motion = matchMedia('(prefers-reduced-motion: reduce)');
   const ranges = ['已逾期','今日','近7天','全部'], priorities = [1,2,3,4];
   const selected = new Set(priorities);
@@ -7640,11 +7666,19 @@ function openGacha() {
     <div class="gacha-message" role="alert"></div><div class="gacha-reader" role="status"></div>`;
   document.body.appendChild(stage);
   const desk = find('.gacha-desk'), actions = find('.gacha-actions'), hint = find('.gacha-hint');
-  const warn = msg => { find('.gacha-message').textContent = msg; };
-  try { record = JSON.parse(localStorage.getItem(key)); } catch { warn('无法读取本地卡册'); }
+  const warnings = new Map();
+  function warn(source,msg) {
+    if (warnings.get(source)===msg) return;
+    if (msg) warnings.set(source,msg); else warnings.delete(source);
+    find('.gacha-message').textContent = [...warnings.values()].join('；');
+  }
+  try { record = JSON.parse(localStorage.getItem(key)); } catch { warn('storage','无法读取本地卡册'); }
   if (!Array.isArray(record?.packs)) record = {packs:[], sound:false};
-  record.packs = record.packs.filter(pack=>Number.isFinite(pack?.at) && Array.isArray(pack.cards)
-    && pack.cards.every(k=>k && priorities.includes(k.prio) && typeof k.project==='string' && typeof k.title==='string')).slice(0,200);
+  record.packs = record.packs.filter(pack=>Number.isFinite(pack?.at) && Array.isArray(pack.cards) && pack.cards.length>0
+    && pack.cards.every(k=>k && typeof k.id==='string' && priorities.includes(k.prio)
+      && typeof k.project==='string' && typeof k.title==='string' && (k.due==null || typeof k.due==='string')
+      && Number.isFinite(k.late) && k.late>=0 && Number.isFinite(k.rolls) && k.rolls>=0
+      && ['R','SR','SSR','UR'].includes(k.rank))).slice(0,200);
   const todayCount = () => record.day === TODAY() ? Number(record.total)||0 : 0;
   function counter() {
     find('.gacha-bar small').textContent = `今日已开 ${todayCount()} 包`;
@@ -7655,8 +7689,8 @@ function openGacha() {
   }
   function persist() {
     counter();
-    try { localStorage.setItem(key, JSON.stringify(record)); }
-    catch { warn('浏览器存储不可用或空间不足，本次更改仅在此窗口有效'); }
+    try { localStorage.setItem(key, JSON.stringify(record)); warn('storage'); }
+    catch { warn('storage','浏览器存储不可用或空间不足，本次更改仅在此窗口有效'); }
   }
   function poolData() {
     const today = TODAY(), end = shift(today,6);
@@ -7673,8 +7707,11 @@ function openGacha() {
     for (let i=0;i<Math.min(5,pool.length);i++) {
       const j = i + Math.floor(Math.random()*(pool.length-i));
       [pool[i],pool[j]] = [pool[j],pool[i]];
-      const {id,title,pid,prio,due,rolls = 0} = pool[i];
-      const late = due ? Math.max(0,dayDiff(due,today)) : 0, score = late+rolls*.5;
+      const {id,title,pid,prio,due} = pool[i];
+      const diff = due ? dayDiff(due,today) : 0;
+      const late = Number.isFinite(diff) ? Math.max(0,diff) : 0;
+      const rolls = Number.isFinite(pool[i].rolls) ? Math.max(0,pool[i].rolls) : 0;
+      const score = late+rolls*.5;
       const rank = score>=5?'UR':score>=2?'SSR':score>0?'SR':'R';
       hand.push({id,title,prio,project:projName(pid)||'无项目',due,late,rolls,rank,flash:Math.random()<.03});
     }
@@ -7710,21 +7747,29 @@ function openGacha() {
 
   /* ---------- 即时合成：金属摩擦、气流、晶粒与分解和弦 ---------- */
   let master, noise, lastChime=-1, lastTear=-1;
+  function closeAudio(ctx) {
+    if (ctx && ctx.state!=='closed') ctx.close().catch(()=>{});
+  }
   function sound(type,rank,speed=0) {
-    if (!record.sound) return;
+    let ctx=audio;
     try {
-      if (!audio) {
-        audio=new AudioContext();
-        master=audio.createGain();
-        master.gain.value=.72;
-        const limiter=audio.createDynamicsCompressor();
-        limiter.threshold.value=-16; limiter.ratio.value=6;
-        master.connect(limiter).connect(audio.destination);
-        noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
-        const data=noise.getChannelData(0);
-        for (let i=0;i<data.length;i++) data[i]=random()*2-1;
+      if (type==='toggle' && master && audio.state!=='closed') {
+        master.gain.setTargetAtTime(record.sound ? .72 : 0,audio.currentTime,.009);
       }
-      if (audio.state==='suspended') audio.resume();
+      if (!record.sound) return;
+      if (!ctx || ctx.state==='closed') {
+        ctx=new AudioContext();
+        const gain=ctx.createGain(), limiter=ctx.createDynamicsCompressor();
+        gain.gain.value=.72;
+        limiter.threshold.value=-16; limiter.ratio.value=6;
+        gain.connect(limiter).connect(ctx.destination);
+        const buf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+        const data=buf.getChannelData(0);
+        for (let i=0;i<data.length;i++) data[i]=random()*2-1;
+        audio=ctx; master=gain; noise=buf;
+        lastChime=lastTear=-1;
+      }
+      if (audio.state==='suspended') audio.resume().catch(()=>{});
       const t=audio.currentTime;
       if (type==='tear' && t-lastTear<.026) return;
       if (type==='holo' && t-lastChime<.36) return;
@@ -7774,7 +7819,12 @@ function openGacha() {
           ping(delay+.01,f*2.006,.32,.012);
         });
       }
-    } catch { record.sound=false; counter(); warn('当前浏览器无法播放合成音效'); }
+      warn('audio');
+    } catch {
+      closeAudio(ctx);
+      audio=master=noise=null;
+      record.sound=false; counter(); warn('audio','当前浏览器无法播放合成音效');
+    }
   }
 
   /* ---------- 光屑与波纹：只复用一层画布、一个帧回调 ---------- */
@@ -7960,7 +8010,6 @@ function openGacha() {
       if (tear) measureSeal();
       gesture = {id:e.pointerId,x:e.clientX,tear,p:0,dir:1,rect,last:0};
       pack.setPointerCapture(e.pointerId);
-      if (!tear) sound('shake');
       flatten(pack);
       if (tear) { progress=0; jobs.delete(flex); seal(0,1); }
     };
@@ -8031,7 +8080,7 @@ function openGacha() {
   }
   function flex(now,dt) {
     if (!gesture?.tear && !busy) {
-      integrate(opening,0,dt,420,18);
+      integrate(opening,0,dt,420,42);
       progress=opening.x;
       if (motion.matches || (Math.abs(progress)<.005 && Math.abs(opening.v)<.08)) {
         for (const s of folds) s.x=s.v=0;
@@ -8082,7 +8131,7 @@ function openGacha() {
     sound('tear');
     const start=performance.now(), rect=pack.getBoundingClientRect();
     animate((now,dt)=>{
-      const t=motion.matches?1:Math.min(1,(now-start)/(110+(1-p)*265));
+      const t=motion.matches?1:Math.max(0,Math.min(1,(now-start)/(110+(1-p)*265)));
       progress=p+(1-p)*t; direction=dir;
       if (!motion.matches) flex(now,dt);
       if (t<1) {
@@ -8110,7 +8159,8 @@ function openGacha() {
 
   /* ---------- 扇形、连翻和检视 ---------- */
   const reason = k => (k.late?'逾期 '+k.late+' 天':k.due?'未逾期':'无截止')+' · 顺延 '+k.rolls+' 次';
-  const description = k => `${k.rank}${k.flash?' 欧气闪':''}，P${k.prio}，${k.project}，${k.title}，${k.due}，${reason(k)}`;
+  const deadline = k => k.due ? k.due+' 截止' : '未设日期';
+  const description = k => `${k.rank}${k.flash?' 欧气闪':''}，P${k.prio}，${k.project}，${k.title}，${deadline(k)}，${reason(k)}`;
   function face(k,done=false) {
     return `<span class="gacha-face" data-rank="${esc(k.rank)}"${k.flash?' data-flash':''}>
       <span class="gacha-art"><canvas aria-hidden="true"></canvas><span class="gacha-film" aria-hidden="true"></span>
@@ -8123,7 +8173,7 @@ function openGacha() {
         </svg>
         <span class="gacha-project"><b style="--prio:${PRIO[k.prio].bar}">P${k.prio}</b><span>${esc(k.project)}</span></span>
         <strong class="gacha-title">${esc(k.title)}</strong>
-        <span class="gacha-meta">${k.due?esc(k.due)+' 截止':'未设日期'}${k.flash?'<b>✦ 欧气闪</b>':''}</span>
+        <span class="gacha-meta">${esc(deadline(k))}${k.flash?'<b>✦ 欧气闪</b>':''}</span>
         <span class="gacha-reason">${esc(reason(k))}</span>
       </span>${done?'<span class="gacha-stamp">已完成</span>':''}</span>`;
   }
@@ -8249,6 +8299,7 @@ function openGacha() {
   }
 
   function sheet(cls,label,html) {
+    clearTimeout(timer);
     const dialog=document.createElement('dialog');
     dialog.className='gacha-sheet '+cls;
     dialog.setAttribute('aria-label',label);
@@ -8331,6 +8382,7 @@ function openGacha() {
     };
   }
   function locate(k) {
+    locating=true;
     stage.querySelectorAll('dialog[open]').forEach(d=>d.close());
     stage.close();
     ui.view='tasks'; ui.taskFilter='all'; ui.projFilter='';
@@ -8342,7 +8394,7 @@ function openGacha() {
         project:'proj:'+(glassyTaskProjKey(k)||'__none'),
         due:'due:'+(due && due<today?'__overdue':due||'__none'),
         status:'status:'+(due && due<today?'overdue':due && due>today?'upcoming':'today')
-      }[ui.glassyGroup];
+      }[glassyGroupKey()];
     }
     render();
     requestAnimationFrame(()=>{
@@ -8372,8 +8424,7 @@ function openGacha() {
     if (a==='close') { stage.close(); return; }
     if (a==='audio') {
       record.sound=!record.sound;
-      if (master) master.gain.setTargetAtTime(record.sound ? .72 : 0,audio.currentTime,.009);
-      sound('flip','SR'); persist(); return;
+      sound('toggle','SR'); persist(); return;
     }
     if (a==='album') { album(); return; }
     if (!a || busy || gesture) return;
@@ -8392,7 +8443,8 @@ function openGacha() {
   stage.onclose=()=>{
     clearTimeout(timer); clearInterval(midnight);
     motion.removeEventListener('change',motionChange); resetFX();
-    audio?.close(); stage.remove();
+    closeAudio(audio); stage.remove();
+    if (!locating && opener?.isConnected) opener.focus({preventScroll:true});
   };
   counter();
   prepare();
