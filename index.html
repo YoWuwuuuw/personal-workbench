@@ -4780,6 +4780,38 @@ const localStorageAdapter = (() => {
       } catch (e) { /* 本地存储不可用时忽略清理。 */ }
       backupStorageKey = null;
     },
+    snapshotBackupInfo() {
+      const key = directory ? (backupStorageKey || (S ? backupKey(S) : null)) : null;
+      let stored = null;
+      if (key) {
+        try { stored = parseBackupInfo(localStorage.getItem(key)); }
+        catch (e) { stored = null; }
+      }
+      return {
+        memory: backupInfo ? { ...backupInfo } : null,
+        stored: stored ? { ...stored } : null,
+        key
+      };
+    },
+    restoreBackupInfo(snap) {
+      if (!snap) return;
+      backupInfo = snap.memory ? { ...snap.memory } : null;
+      if (!directory) return;
+      const key = snap.key || (S ? backupKey(S) : null);
+      try {
+        if (backupStorageKey && backupStorageKey !== key) {
+          localStorage.removeItem(backupStorageKey);
+        }
+        if (snap.stored && key) {
+          localStorage.setItem(key, JSON.stringify(snap.stored));
+          backupStorageKey = key;
+        } else {
+          if (key) localStorage.removeItem(key);
+          if (S) localStorage.removeItem(backupKey(S));
+          backupStorageKey = null;
+        }
+      } catch (e) { /* 本地存储不可用时忽略恢复。 */ }
+    },
     importBackup: unpackBackup,
     exportBackup: packBackup
   };
@@ -6144,7 +6176,8 @@ function pushUndo(label) {
     id: ++undoSeq,
     label: label || '',
     snapshot: JSON.stringify(S),
-    uiProjFilter: ui.projFilter
+    uiProjFilter: ui.projFilter,
+    backup: storage.snapshotBackupInfo()
   };
   undoStack.push(entry);
   if (undoStack.length > UNDO_MAX) undoStack.shift();
@@ -6165,6 +6198,7 @@ function performUndo(entryId) {
     S = restored;
     if (entry.uiProjFilter !== undefined) ui.projFilter = entry.uiProjFilter;
     normalize();
+    if (entry.backup !== undefined) storage.restoreBackupInfo(entry.backup);
     save(true);
     render();
     toast(T('tUndone'));
@@ -6312,6 +6346,7 @@ function choiceBox(title, body, opts) {
     };
     const onKey = e => {
       if (e.isComposing || e.keyCode === 229) return;
+      if (document.body.lastElementChild !== m) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
