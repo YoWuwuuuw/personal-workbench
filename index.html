@@ -3661,25 +3661,34 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 }
 @keyframes gacha-aura{from{opacity:.35}to{opacity:.95}}
 .gacha-slot[data-up] .gacha-tilt:has([data-rank=UR]):before{animation-delay:.29s;opacity:0}
-.gacha-spread{width:100%;display:flex;justify-content:center;align-items:center;gap:1.25vw;touch-action:pan-y;user-select:none;perspective:1500px}
+.gacha-spread{width:100%;display:flex;justify-content:center;align-items:center;gap:1.25vw;touch-action:pan-y;user-select:none}
 .gacha-slot,.gacha-zoom,.gacha-mini{width:min(17.2vw,31vh,298px);aspect-ratio:2/3;position:relative;container-type:inline-size}
 .gacha-slot{
-  --curve:calc(var(--n) * var(--n));transform:translate3d(0,calc((var(--curve) - 1.7) * .8vw),calc(14px - var(--curve)*8px)) rotate(calc(var(--n)*3.5deg));
-  transition:transform .3s cubic-bezier(.2,.85,.23,1.25);perspective:1100px
+  --curve:calc(var(--n) * var(--n));transform:perspective(1500px) translate3d(0,calc((var(--curve) - 1.7) * .8vw),calc(14px - var(--curve)*8px)) rotate(calc(var(--n)*3.5deg));
+  transition:transform .3s cubic-bezier(.2,.85,.23,1.25),top .2s ease;top:0
 }
-.gacha-slot:is(:hover,:focus-visible){transform:translate3d(0,max(-2vw,-4vh),62px) scale(1.015);z-index:3}
+/* 透视只用于扇形卡背和翻转动画，正面文字始终在原生像素网格上排版。 */
+.gacha-slot[data-up]{transform:none}
+.gacha-slot:is(:hover,:focus-visible){top:max(-2vw,-4vh);transform:none;z-index:3}
 .gacha-flip,.gacha-tilt,.gacha-back,.gacha-face{
-  display:block;position:absolute;inset:0;transform-style:preserve-3d;border-radius:5cqw
+  display:block;position:absolute;inset:0;border-radius:5cqw
 }
-.gacha-flip{transition:transform .62s cubic-bezier(.24,.74,.27,1)}
-.gacha-slot .gacha-flip,.gacha-slot .gacha-face,.gacha-slot .gacha-back,.gacha-tilt .gacha-sheen{will-change:transform}
-.gacha-tilt{transform:perspective(1050px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .16s ease-out}
+.gacha-tilt{transition:transform .16s ease-out}
+.gacha-zoom .gacha-tilt[data-tilt],.gacha-slot:not([data-up]) .gacha-tilt[data-tilt]{transform:perspective(1050px) rotateX(var(--rx)) rotateY(var(--ry))}
 .gacha-back,.gacha-face{
-  overflow:hidden;backface-visibility:hidden;box-shadow:0 1px 2px #071a2638,0 4px 6px -3px #071a2633,0 15px 30px -9px #071a2642;
+  overflow:hidden;box-shadow:0 1px 2px #071a2638,0 4px 6px -3px #071a2633,0 15px 30px -9px #071a2642;
   color-scheme:light
 }
 .gacha-back{background:#193445}
-.gacha-slot .gacha-face,.gacha-slot[data-up] .gacha-flip{transform:rotateY(180deg)}
+.gacha-slot:not([data-up]) .gacha-face,.gacha-slot[data-up] .gacha-back{visibility:hidden}
+.gacha-slot[data-up] .gacha-back,.gacha-slot[data-up] .gacha-face{
+  animation:gacha-turn .62s cubic-bezier(.24,.74,.27,1)
+}
+.gacha-slot[data-up] .gacha-back{--start-angle:0deg;--end-angle:180deg}
+@keyframes gacha-turn{
+  from{visibility:visible;backface-visibility:hidden;transform:perspective(1100px) rotateY(var(--start-angle,-180deg))}
+  to{visibility:visible;backface-visibility:hidden;transform:perspective(1100px) rotateY(var(--end-angle,0deg))}
+}
 .gacha-face{
   background:#fcf8ee;color:#252420;font:500 5.3cqw/1.35 var(--font-body);text-align:left;
   border:1.3cqw solid var(--metal);--metal:#aab4b6;--paper:#fcf8ee
@@ -3844,7 +3853,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   .gacha-desk:has(.gacha-spread){min-height:auto}
   .gacha-spread{flex-wrap:wrap;gap:14px 2vw;padding:28px 0}
   .gacha-slot{width:min(29vw,22vh);transform:rotate(calc(var(--n)*2deg))}
-  .gacha-slot:is(:hover,:focus-visible){transform:translateY(-3px)}
+  .gacha-slot:is(:hover,:focus-visible){top:-3px}
   .gacha-map{opacity:.05}
   .gacha-row{grid-template-columns:repeat(3,1fr);gap:12px}
 }
@@ -3886,6 +3895,7 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   .gacha-stage .gacha-map path,.gacha-stage .gacha-tilt,.gacha-stage .gacha-pack,
   .gacha-stage .gacha-art canvas,.gacha-stage .gacha-zoom .gacha-rank,.gacha-stage .gacha-zoom .gacha-caption svg{transform:none!important}
   .gacha-sparks,.gacha-stage .gacha-tilt:before{display:none}
+  .gacha-stage .gacha-slot:is(:hover,:focus-visible){top:0}
   .gacha-stage .gacha-slot,.gacha-mini:hover{transform:none}
   .gacha-stage[open],.gacha-sheet[open]{animation:gacha-fade .12s ease-out}
 }
@@ -7491,7 +7501,7 @@ function gachaGrainPattern(c) {
 }
 
 const GACHA_THEMES = {
-  auto:{name:'跟随页面'},
+  auto:{name:'山川志'},
   stars:{name:'星穹',subtitle:'C E L E S T I A L',hue:232,colors:['#8c9bf4','#e7b86a','#b8dfff','#53c9d6','#fff0b8','#9184dd','#5074d0']},
   cinnabar:{name:'朱砂',subtitle:'C I N N A B A R',hue:6,colors:['#c9341e','#dd9426','#ffcf70','#f98749','#ffedab','#ad2e19','#f7b747']},
   glass:{name:'琉璃',subtitle:'P R I S M',hue:177,colors:['#26bfae','#76deea','#b2a2f4','#ffb6c3','#e4fcff','#57aed7','#93edcb']}
@@ -7507,10 +7517,14 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
   // 画窗拆成天空、山水、近景三层。卡册缩略图仍在单一画布上绘制。
   function layer(name) {
     if (!card || scale===1) return;
-    const next=document.createElement('canvas');
-    next.className=name; next.width=canvas.width; next.height=canvas.height;
-    next.setAttribute('aria-hidden','true');
-    canvas.parentElement.insertBefore(next,canvas.parentElement.querySelector('.gacha-film'));
+    let next=canvas.parentElement.querySelector('.'+name);
+    if (!next) {
+      next=document.createElement('canvas');
+      next.className=name;
+      next.setAttribute('aria-hidden','true');
+      canvas.parentElement.insertBefore(next,canvas.parentElement.querySelector('.gacha-film'));
+    }
+    next.width=canvas.width; next.height=canvas.height;
     c=next.getContext('2d'); c.scale(scale,scale);
   }
   const design=GACHA_THEMES[theme], stars=theme==='stars', red=theme==='cinnabar', glass=theme==='glass';
@@ -7716,38 +7730,160 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
       if (red) chop(x,v,16,4,true); else star(x,v,11,glass?silver:gold);
     }
   }
-  function sky(sun,sy,sea) {
-    c.fillStyle=stars?grad(0,0,0,sea,'#050720','#252766','#5768af','#f2b7c6')
-      :red?grad(0,0,0,sea,'#f4bb78','#fff3d3','#fdc78a')
-      :grad(0,0,0,sea,'#369cb3','#88ecdc','#fffbe9');
-    c.fillRect(0,0,360,sea);
-    if (stars) {
-      field(188,0,sea);
-      if (rare) {
-        for (let i=0;i<360;i++) {
-          const y=60+Math.sin(i/61)*27+Math.sin(i/22)*9;
-          line([[i,y],[i+16,-10]],grad(i,y,i,-10,'#78ffdc00','#40f1d9ba','#b491ff77','#9181f700'),1.8);
-        }
-      }
-      constellation(sun>170?16:139,12,151,66,6+scene);
-      c.save();
-      c.beginPath(); c.rect(0,0,360,sea); c.moveTo(sun+31,sy-7);
-      c.arc(sun+9,sy-7,22,0,tau); c.clip('evenodd');
-      disc(sun,sy,24,cream); c.restore();
-      star(sun+10,sy-5,rare?12:6);
-    } else if (red) {
-      const r=30+scene*5;
-      disc(sun,sy,r,grad(sun,sy-r,sun,sy+r,'#af0c03','#fb4925','#e4410b'));
-      for(let i=1;i<6;i++) disc(sun,sy,r+4*i,'#ae611e88',.7);
-      for(let i=0;i<25;i++) {
-        const x=rand()*380-30, y=sea-rand()*132;
-        line([[x,y],[x+rand()*91,y]],'#fff4c5ce',rand()*2);
-      }
-      field(250,0,sea);
-    } else {
-      bubble(sun,sy,38); refraction(126);
-      for (let i=0;i<16;i++) bubble(rand()*360,rand()*sea,rand()*8+2);
+  // 三套插画各自分层，复用画布、任务种子和角度光效。缩略图仍合并在一层。
+  function path(d,fill,stroke,width=1) {
+    const p=new Path2D(d);
+    if (fill) { c.fillStyle=fill; c.fill(p); }
+    if (stroke) { c.strokeStyle=stroke; c.lineWidth=width; c.stroke(p); }
+  }
+  function backdrop(...colors) {
+    c.fillStyle=grad(0,0,0,height,...colors);
+    c.fillRect(0,0,360,height);
+  }
+  function focusLight(x,y) {
+    canvas.parentElement.style.setProperty('--sun',x/3.6+'%');
+    canvas.parentElement.style.setProperty('--sky',y/height*100+'%');
+  }
+  function starChart() {
+    const x=scene%2?92+rand()*34:221+rand()*24, y=78+rand()*29;
+    focusLight(x,y);
+    backdrop('#040720','#111447','#3e3778','#ba89ad');
+    field(350,0,181);
+    // 星云弧带与极光。
+    for (let i=0;i<850;i++) {
+      const u=rand()*360, v=136-u*.36+Math.sin(u/80)*19+(rand()+rand()-1)*55;
+      disc(u,v,rand()*1.1,i%3?'#ecedff75':'#66afff85');
     }
+    if (rare) for (let i=0;i<360;i++) {
+      const v=85+Math.sin(i/61)*27+Math.sin(i/22)*9;
+      line([[i,v],[i+16,-10]],grad(i,v,i,-10,'#78ffdc00','#40f1d9ba','#b491ff77','#9181f700'),1.8);
+    }
+    layer('gacha-hills');
+    for (const r of [50,57,71,75,108,146,184]) disc(x,y,r,'#ffe0a486',r===75?1.6:.65);
+    for (let j=0;j<96;j++) {
+      const a=j*tau/96;
+      line([polar(x,y,j%4?66:60,a),polar(x,y,70,a)],gold,1);
+      if (!(j%12)) star(...polar(x,y,75,a),5,gold);
+    }
+    for (const a of [-.39,.39]) {
+      c.beginPath(); c.ellipse(x,y,161,51,a,0,tau);
+      c.strokeStyle='#ffdd9eb0'; c.lineWidth=.85; c.stroke();
+    }
+    const halo=c.createRadialGradient(x,y,14,x,y,63);
+    halo.addColorStop(0,'#f9ad7380'); halo.addColorStop(1,'#fac3ac00');
+    disc(x,y,63,halo);
+    c.save(); c.beginPath(); c.rect(0,0,360,height);
+    c.moveTo(x+49,y-10); c.arc(x+16,y-10,33,0,tau); c.clip('evenodd');
+    disc(x,y,36,grad(x,y-36,x,y+36,'#fffbe3','#ffe3a4','#e1ab6e')); c.restore();
+    star(x+13,y-6,13,silver);
+    constellation(x>180?13:181,18,128,71,6+scene);
+    constellation(x>180?42:201,96,133,57,5);
+    layer('gacha-pines');
+    // 仅在星图下缘留两重山影。
+    for (let i=0;i<2;i++) {
+      const points=[];
+      for(let u=-4;u<=368;u+=4) {
+        const v=187+i*19+10*Math.sin(u*.047+scene+i*4)+7*Math.cos(u*.11)-Math.abs(u-180)*.1+rand()*6;
+        points.push([u,v]);
+      }
+      line([...points,[368,226],[-4,226]],i?'#070b27':'#302755',1,true);
+      line(points,i?'#9196d1':'#ead2a3',.9);
+    }
+  }
+  function crane(x,y,size,dir,angle) {
+    const black='#35212a', ivory='#fff8d9', outline='#9f5933';
+    c.save(); c.translate(x,y); c.rotate(angle); c.scale(size*dir,size);
+    // 远翼、腿、颈和喙，再以黑色初级飞羽压住近翼。
+    path('M-8 2Q21-4 30-39L64-72Q49-43 50-23Q39 5 13 10Z','#f3d4a1',outline);
+    path('M26-30Q30-58 69-80L55-62 69-69 50-48 59-51 46-35 48-43 38-30 39-40Z',black);
+    path('M21 6L101 27M29 10L93 31',null,black,2);
+    path('M-83-14Q-77-24-65-18C-32 6-24-7-6-10Q25-14 53 17Q10 20-18 9C-46 6-57-13-73-13Z',ivory,outline,1.2);
+    path('M-79-14L-109-16-79-18Q-68-15-58-9Q-38 5-16 1L-10 10Q-31 12-56-6Q-71-16-79-14M29 4L66 18 55 19 60 24 29 12Z',black);
+    path('M-81-17Q-75-26-65-18L-70-16Z','#d5220f');
+    disc(-75,-16,1.35,black);
+    path('M-9 0Q-6-25-20-42L-46-85Q-8-80 9-52Q27-37 27 6Q13 15-9 0Z',ivory,outline,1.2);
+    path('M-14-32L-49-89-30-73-37-88-15-66-22-81-1-57-6-70Q14-52 19-26L5-44 10-29-7-50-2-36-23-61Z',black);
+    for(let i=0;i<8;i++) {
+      c.beginPath(); c.moveTo(21-i*4,4-i%3); c.quadraticCurveTo(13-i*3,-23,-1-i*3,-47);
+      c.strokeStyle='#d99d57'; c.lineWidth=.9; c.stroke();
+    }
+    c.restore();
+  }
+  function cinnabarPrint() {
+    const dir=scene%2?1:-1, x=180-dir*(57+rand()*32), y=87+rand()*24, r=57+scene*4;
+    focusLight(x,y);
+    backdrop('#f5ce90','#ffefc8','#fce1b4','#e49252');
+    disc(x,y,r,grad(x,y-r,x,y+r,'#a71410','#ec391a','#fe7b26'));
+    for (let i=1;i<=4;i++) disc(x,y,r+3*i,i%2?gold:'#ae541eb3',i===1?2:.9);
+    field(rare?570:236,0,height);
+    const cloud='M-90 0H20C48 0 43-25 28-25C16-25 14-12 27-12H-29C-47-12-47-35-29-35C-18-63 13-53 15-30M-47 8H68M-11 16H96';
+    for (const [u,v,z] of [[38,64,.7],[307,94,.85],[108,170,1.2],[238,140,.65]]) {
+      c.save(); c.translate(u,v); c.scale(z,z);
+      path(cloud,null,'#b558278c',3); path(cloud,null,'#fff1ae',1.6); c.restore();
+    }
+    layer('gacha-hills');
+    for (let j=0;j<2;j++) {
+      const u=dir===1?295:65;
+      crane(u+dir*j*33,78+j*17+rand()*6,.19-j*.055,dir,-.15*dir);
+    }
+    // 下沿以叠印的如意云托住日轮，留出鹤身的轮廓。
+    for(let j=0;j<2;j++) for(let k=-1;k<7;k++) {
+      const u=71*k+j*33, v=213+j*31+17*Math.sin(k+scene);
+      disc(u,v,51,j?'#861714':'#c43a1f');
+      for(let r=11;r<=51;r+=5) disc(u,v,r,r===51?gold:'#ffcf7b88',r===51?2:.85);
+    }
+    layer('gacha-pines');
+    crane(179+rand()*23-12,121+rand()*13,1.08+rand()*.17,dir,(rand()-.3)*.24);
+    chop(31,35,33,scene);
+    if (rare) field(220,155,70);
+  }
+  function reefFish(x,y,size,dir,angle) {
+    c.save(); c.translate(x,y); c.rotate(angle); c.scale(dir*size,size);
+    const colors=['#e4ffef','#70eee0','#139da9','#3155a4','#b7a3ff','#ffb389','#fff6be','#38cbe6'];
+    const points=[[-74,1],[-42,-28],[-18,6],[-31,28],[3,39],[49,0],[8,-35],[28,-57],
+      [94,-47],[81,-3],[99,32],[-3,-9],[35,15],[-4,60],[-9,-57],[66,-23],[12,17]];
+    // 共边三角切面沿脊线分色，尾鳍与背鳍分开折射。
+    for(const [i,j,k,col] of [[6,14,1,1],[6,7,14,4],[5,8,9,1],[5,9,10,4],[5,15,8,5],
+      [0,1,2,0],[0,2,3,7],[1,11,2,2],[1,6,11,1],[6,5,11,7],[2,11,16,5],
+      [11,5,16,3],[16,5,12,4],[2,16,4,0],[16,12,4,1],[3,2,4,2],[2,16,13,5],[2,4,13,7]]) {
+      const a=points[i], b=points[j], f=points[k];
+      const tint=grad(...a,...f,colors[col],colors[(col+1)%8]);
+      line([a,b,f],tint,1,true); line([a,b,f,a],'#edffffce',1.1);
+    }
+    disc(-47,-4,5.7,silver); disc(-47,-4,4,'#143956'); disc(-48,-5,1.5,'#fff');
+    star(8,-35,7,silver); c.restore();
+  }
+  function prismLagoon() {
+    const dir=scene%2?1:-1, x=176-dir*(18+rand()*20), y=103+rand()*24;
+    focusLight(x,y);
+    backdrop('#9de7de','#60d6d0','#2297ae','#143d76');
+    for(let i=0;i<14;i++) {
+      const u=rand()*520-40;
+      line([[u,0],[u+rand()*52,0],[u-98,223],[u-173,223]],grad(u,0,u-117,213,'#edfffc72','#bcffff00'),1,true);
+    }
+    for (let i=0;i<11;i++) {
+      const pts=Array.from({length:73},(_,k)=>[k*5,11+Math.sin(k*.24+i*.26)*9+Math.sin(k*.43)*3+i*2]);
+      line(pts,'#e0ffff87',.9);
+    }
+    refraction(160);
+    for (let i=0;i<22;i++) bubble(rand()*360,rand()*height,rand()*9+1.2);
+    layer('gacha-hills');
+    for (let i=0;i<8;i++) {
+      const u=35+i*43, v=178+rand()*19;
+      c.beginPath(); c.ellipse(u,v,28+rand()*38,rand()*6+2,-.07,0,tau);
+      c.strokeStyle='#c5fff7ab'; c.lineWidth=1; c.stroke();
+    }
+    for(let i=0;i<3;i++) reefFish(x+dir*(112+i*24),57+i*39,.26+i*.045,dir,-dir*.13);
+    if (rare) caustics();
+    layer('gacha-pines');
+    reefFish(x,y,1.02+rand()*.16,dir,dir*(rand()*.35-.11));
+    for(let i=0;i<12;i++) {
+      const u=i*34-9, top=220-((i<3||i>8)?24:0)-rand()*31;
+      line([[u-22,230],[u,top],[u+20,230]],grad(u-20,210,u+20,210,'#b3fff6','#46bcc9','#586bb6'),1,true);
+      line([[u,top],[u+7,230],[u+20,230]],'#ffffff66',1,true);
+    }
+    for (let i=0;i<4;i++) bubble(x-dir*(92+rand()*21),y-17-i*19,4+rand()*8);
+    bubble(dir>0?292:63,162,16);
   }
   function caustics() {
     // 多束折射光在水面汇聚，交点提亮，边缘分色。
@@ -7798,43 +7934,42 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
       for (const sign of [-1,1]) line([[180,270],tip,polar(180,270,29,a+sign*Math.PI/8)],sign===1?gold:'#956b42',1,true);
     }
     disc(180,270,20,night); disc(180,270,19,gold,2); star(180,270,14);
-  } else {
+  } else if (stars) starChart();
+  else if (red) cinnabarPrint();
+  else if (glass) prismLagoon();
+  else {
     // 天光、同心金线、流云与远山。封包的画幅向上延伸，留出题签。
     const sea = pack ? 364 : [163,172,141,183][scene], sun = pack ? 204 : 70+rand()*193, sy = sea-95+rand()*26;
-    canvas.parentElement.style.setProperty('--sun',sun/3.6+'%');
-    canvas.parentElement.style.setProperty('--sky',sy/height*100+'%');
-    if (themed) sky(sun,sy,sea);
-    else {
-      c.fillStyle = scene===1 ? grad(0,0,0,sea,night,ink(23,51),ink(49,45,-18),ink(85,49,-30))
-        : grad(0,pack?155:-37,0,sea,night,ink(26,48),ink(54,34,-8),'#f4cb97','#ffe1ad');
-      c.fillRect(0,0,360,sea);
-      for (let i=0;i<104;i++) {
-        const x=rand()*360, y=sea-55-rand()*190;
-        if (i%16) disc(x,y,rand()*.95,'#ffefcdac'); else star(x,y,rand()*3+1);
-      }
-      const r = card ? [24,27,19,45][scene]+(Number.isFinite(card.late)?card.late:0)%8 : 44;
-      for (let i=0;i<5;i++) disc(sun,sy,r+9+i*20,'#ffeac4a8',.65);
-      for (let i=0;i<80;i++) {
-        const a = Math.PI*i/40;
-        line([polar(sun,sy,r+13,a),polar(sun,sy,r+rand()*32+17,a)],'#ffeac47a',.7);
-      }
-      c.save();
-      if (scene===1) {
-        c.beginPath(); c.rect(0,0,360,height); c.moveTo(sun+10+r-2,sy-8);
-        c.arc(sun+10,sy-8,r-2,0,Math.PI*2); c.clip('evenodd');
-      }
-      disc(sun,sy,r,grad(0,sy-r,0,sy+r,'#fff9dd','#ffe5ad','#ffa769'));
+    focusLight(sun,sy);
+    c.fillStyle = scene===1 ? grad(0,0,0,sea,night,ink(23,51),ink(49,45,-18),ink(85,49,-30))
+      : grad(0,pack?155:-37,0,sea,night,ink(26,48),ink(54,34,-8),'#f4cb97','#ffe1ad');
+    c.fillRect(0,0,360,sea);
+    for (let i=0;i<104;i++) {
+      const x=rand()*360, y=sea-55-rand()*190;
+      if (i%16) disc(x,y,rand()*.95,'#ffefcdac'); else star(x,y,rand()*3+1);
+    }
+    const r = card ? [24,27,19,45][scene]+(Number.isFinite(card.late)?card.late:0)%8 : 44;
+    for (let i=0;i<5;i++) disc(sun,sy,r+9+i*20,'#ffeac4a8',.65);
+    for (let i=0;i<80;i++) {
+      const a = Math.PI*i/40;
+      line([polar(sun,sy,r+13,a),polar(sun,sy,r+rand()*32+17,a)],'#ffeac47a',.7);
+    }
+    c.save();
+    if (scene===1) {
+      c.beginPath(); c.rect(0,0,360,height); c.moveTo(sun+10+r-2,sy-8);
+      c.arc(sun+10,sy-8,r-2,0,Math.PI*2); c.clip('evenodd');
+    }
+    disc(sun,sy,r,grad(0,sy-r,0,sy+r,'#fff9dd','#ffe5ad','#ffa769'));
+    c.restore();
+    for (let i=0;i<48;i++) {
+      const x=rand()*380-30, y=sea-rand()*97;
+      line([[x,y],[x+rand()*77,y]],'#ffedc791',rand()*1.8);
+    }
+    for (let i=0;i<5;i++) {
+      const x=sun-46-i*10, y=sy-17+Math.sin(i*4)*9+i*2;
+      c.save(); c.translate(x,y); c.rotate(rand()-.5); c.scale(1-i*.11,1-i*.11);
+      line([[-9,-3],[-3,-2],[0,0],[3,-3],[9,-4],[4,-2],[0,2],[-4,-1]],night,1,true);
       c.restore();
-      for (let i=0;i<48;i++) {
-        const x=rand()*380-30, y=sea-rand()*97;
-        line([[x,y],[x+rand()*77,y]],'#ffedc791',rand()*1.8);
-      }
-      for (let i=0;i<5;i++) {
-        const x=sun-46-i*10, y=sy-17+Math.sin(i*4)*9+i*2;
-        c.save(); c.translate(x,y); c.rotate(rand()-.5); c.scale(1-i*.11,1-i*.11);
-        line([[-9,-3],[-3,-2],[0,0],[3,-3],[9,-4],[4,-2],[0,2],[-4,-1]],night,1,true);
-        c.restore();
-      }
     }
     function ridge(y,amp,color,slope,tree) {
       const points = [], phase=rand()*7;
@@ -7845,14 +7980,7 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
         points.push([x,v]);
       }
       line([...points,[365,height],[-3,height]],color,1,true);
-      line(points,red?gold:glass?'#e7ffff':'#ffe3a28c',red && rare?2.2:.85);
-      if (glass) {
-        for(let j=1;j<points.length-26;j+=26) {
-          const [x,v]=points[j];
-          line([points[j],points[j+26],[x-16,v+55]],j%3?'#dbfffa77':'#717de767',1,true);
-        }
-        return;
-      }
+      line(points,'#ffe3a28c',.85);
       for (const [x,v] of points) {
         if (rand()<.38) line([[x,v],[x-5-rand()*17,v+rand()*34]],'#fff4c831',.72);
         if (!tree || rand()>.19) continue;
@@ -7865,12 +7993,10 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
     }
     layer('gacha-hills');
     for (let i=0;i<4;i++) {
-      const color=red?grad(0,sea-75+i*16,0,sea+6,ink(60-i*10,78),ink(80-i*11,75,15))
-        :glass?grad(0,sea-75+i*16,0,sea+6,ink(56-i*9,63,i*8),ink(87-i*6,64,-12))
-        :grad(0,sea-75+i*16,0,sea+6,ink(50-i*12,35),ink(85-i*10,26,-16));
+      const color=grad(0,sea-75+i*16,0,sea+6,ink(50-i*12,35),ink(85-i*10,26,-16));
       ridge(sea-52+i*15,[13,21,7,16][scene]-i*1.8,color,(i%2?1:-1)*.1);
     }
-    c.fillStyle=grad(0,sea,0,sea+72,glass?'#d4fff8':stars?'#a1c4ff':!red && scene===1?'#c9dfed':'#ffe3b3',ink(65,30,-12),ink(30),night);
+    c.fillStyle=grad(0,sea,0,sea+72,scene===1?'#c9dfed':'#ffe3b3',ink(65,30,-12),ink(30),night);
     c.fillRect(0,sea,360,height-sea);
     for(let i=0;i<450;i++) {
       const x=rand()*360, dy=rand()*63;
@@ -7888,8 +8014,6 @@ function gachaPaint(canvas, card, count, scale = 2, theme = 'auto') {
     ridge(sea+(scene===2?69:29),5,ink(18,44),-.25,scene===2?0:20);
     layer('gacha-pines');
     ridge(sea+(scene===2?87:38),5,night,scene===1?-.27:.32,scene===2?0:53);
-    if (glass) { refraction(211); if (rare) caustics(); }
-    if (red) { if (rare) field(445,84,139); chop(28,31,29,scene); }
   }
   if (pack) {
     if (!themed) {
@@ -8051,9 +8175,9 @@ function openGacha(demo=false) {
   const stage = document.createElement('dialog');
   const themeKey='personal_workbench_gacha_theme', historyKey=themeKey+'_history';
   const validTheme=t=>typeof t==='string' && Object.hasOwn(GACHA_THEMES,t) ? t : 'auto';
-  let choice='auto', theme, history={};
+  let theme='auto', history={};
   try {
-    choice=validTheme(albumStore().getItem(themeKey));
+    theme=validTheme(albumStore().getItem(themeKey));
     const stored=JSON.parse(albumStore().getItem(historyKey));
     if (stored && typeof stored==='object' && !Array.isArray(stored)) history=stored;
   } catch {}
@@ -8069,7 +8193,7 @@ function openGacha(demo=false) {
   stage.innerHTML = `<header class="gacha-bar"><h1 id="gacha-title">${I.draw}${demo?'示例抽卡':'任务抽卡'}</h1><small></small>
     <div class="gacha-themes" role="group" aria-label="卡包外观"><span>卡包外观</span>
       ${Object.entries(GACHA_THEMES).map(([id,t])=>button('theme',t.name,'gacha-choice',
-        `data-ink="${id}" aria-pressed="${choice===id}"`)).join('')}</div>
+        `data-ink="${id}" aria-pressed="${theme===id}"`)).join('')}</div>
     <div class="gacha-tools">${button('audio','','gacha-link gacha-audio','aria-label="音效"')}
     ${button('album',I.book+'卡册','gacha-link','aria-haspopup="dialog"')}
     ${button('close',I.x,'gacha-link','aria-label="关闭抽卡" title="关闭 (Esc)"')}</div></header>
@@ -8088,18 +8212,21 @@ function openGacha(demo=false) {
     find('.gacha-message').textContent = [...warnings.values()].join('；');
   }
   function chooseTheme(id) {
-    choice=validTheme(id);
-    for (const el of stage.querySelectorAll('.gacha-choice')) el.setAttribute('aria-pressed',el.dataset.ink===choice);
-    try { albumStore().setItem(themeKey,choice); warn('theme'); }
+    const previous=theme;
+    theme=validTheme(id);
+    for (const el of stage.querySelectorAll('.gacha-choice')) el.setAttribute('aria-pressed',el.dataset.ink===theme);
+    try { albumStore().setItem(themeKey,theme); warn('theme'); }
     catch { warn('theme','无法保存卡包外观，本次选择仅在此窗口有效'); }
+    if (theme===previous) return;
     if (opened) {
-      find('.gacha-themes>span').textContent=choice===theme?'卡包外观':'下包外观';
-      find('.gacha-reader').textContent='下一包使用'+GACHA_THEMES[choice].name+'外观';
-      return;
-    }
-    if (pack && theme!==choice) {
+      // 原地重画正反两面。按钮、翻牌进度与开包时写入的卡册快照均保留。
+      deck.dataset.ink=theme;
+      slots.forEach((el,i)=>{ el.querySelector('.gacha-caption').innerHTML=caption(cards[i],theme); });
+      painted=-1;
+      paintAll();
+      find('.gacha-reader').textContent='本包已切换为'+GACHA_THEMES[theme].name;
+    } else if (pack) {
       resetFX();
-      theme=choice;
       pack.remove();
       mountPack();
       prime();
@@ -8162,8 +8289,6 @@ function openGacha(demo=false) {
   }
   function prepare(focus) {
     resetFX();
-    theme=choice;
-    find('.gacha-themes>span').textContent='卡包外观';
     pack=strip=art=deck=slots=null;
     const {today,pool,total,counts,nums} = poolData();
     cards = draw(pool,today);
@@ -8430,6 +8555,7 @@ function openGacha(demo=false) {
   };
   function tilt(el,e) {
     if (motion.matches) return;
+    if (el.classList.contains('gacha-tilt')) el.dataset.tilt='';
     const b=el.getBoundingClientRect(), x=(e.clientX-b.left)/b.width, y=(e.clientY-b.top)/b.height;
     el.style.setProperty('--rx',(0.5-y)*16+'deg');
     el.style.setProperty('--ry',(x-0.5)*22+'deg');
@@ -8439,6 +8565,7 @@ function openGacha(demo=false) {
     el.style.setProperty('--py',((y-.5)*3)+'%');
   }
   function flatten(el) {
+    delete el.dataset.tilt;
     for (const key of ['--rx','--ry','--gx','--gy','--px','--py']) el.style.removeProperty(key);
   }
 
@@ -8628,13 +8755,15 @@ function openGacha(demo=false) {
   const deadline = k => k.due ? k.due+' 截止' : '未设日期';
   const description = k => `${k.rank}${k.flash?' 欧气闪':''}，P${k.prio}，${k.project}，${k.title}，${deadline(k)}，${reason(k)}`;
   function face(k,done=false,appearance=theme) {
-    const mark=gachaMotif(appearance);
     return `<span class="gacha-face" data-rank="${esc(k.rank)}"${k.flash?' data-flash':''}>
       <span class="gacha-art"><canvas aria-hidden="true"></canvas><span class="gacha-film" aria-hidden="true"></span>
         ${!k.flash && (k.rank==='UR' || k.rank==='SSR')?'<span class="gacha-spectrum" aria-hidden="true"></span>':''}
         <span class="gacha-sheen" aria-hidden="true"></span><b class="gacha-rank">${esc(k.rank)}</b></span>
-      <span class="gacha-caption">
-        ${mark || `<svg class="gacha-compass" viewBox="0 0 60 60" aria-hidden="true" stroke="currentColor" fill="none">
+      <span class="gacha-caption">${caption(k,appearance)}</span>${done?'<span class="gacha-stamp">已完成</span>':''}</span>`;
+  }
+  function caption(k,appearance) {
+    const mark=gachaMotif(appearance);
+    return `${mark || `<svg class="gacha-compass" viewBox="0 0 60 60" aria-hidden="true" stroke="currentColor" fill="none">
           <circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="21" stroke-dasharray="1 2"/>
           <path d="M30 1l4 23 9-7-7 9 23 4-23 4 7 9-9-7-4 23-4-23-9 7 7-9-23-4 23-4-7-9 9 7Z" fill="currentColor"/>
         </svg>`}
@@ -8642,8 +8771,7 @@ function openGacha(demo=false) {
           ${mark && k.flash?'<span class="gacha-flash">✦ 欧气闪</span>':''}</span>
         <strong class="gacha-title">${esc(k.title)}</strong>
         <span class="gacha-meta">${esc(deadline(k))}${!mark && k.flash?'<b>✦ 欧气闪</b>':''}</span>
-        <span class="gacha-reason">${esc(reason(k))}</span>
-      </span>${done?'<span class="gacha-stamp">已完成</span>':''}</span>`;
+        <span class="gacha-reason">${esc(reason(k))}</span>`;
   }
   let slots, sweep, timer, deck, painted;
   function deal() {
@@ -8700,9 +8828,12 @@ function openGacha(demo=false) {
     }
     return ++painted<slots.length;
   }
-  function spread() {
+  function paintAll() {
     jobs.delete(paintNext);
     while (painted<slots.length) paintNext();
+  }
+  function spread() {
+    paintAll();
     pack.replaceWith(deck);
     pack=strip=art=null;
     busy=false;
