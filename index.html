@@ -4218,24 +4218,11 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 /* =========================================================
    personal-workbench · 单文件离线版
    数据写入所选目录
-   界面语言：默认中文，未翻译的键回退到中文
+   界面语言：中文
    ========================================================= */
 
 /* ---------- i18n 字典（内置，无外部请求） ---------- */
 const I18N = {
-  en: {
-    wd: ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
-    repLabel: 'Repeat', repOnce: 'Once', repDaily: 'Daily', repInterval: 'Every N days', repWeekly: 'Weekly',
-    repDays: 'Days', repWeekday: 'Day', repEnd: 'End (optional)', repFirst: 'First date',
-    repEvery: n => `Every ${n} days`, repOn: day => `Every ${day}`,
-    repDone: 'Complete today', repSkip: 'Skip today', repHistory: 'Recurring completion',
-    repTitle: 'Recurring tasks', repCount: n => `${n} completed`, repEnded: 'Ended', repNext: d => `Next ${d}`,
-    repSkipped: 'Skipped', repRecorded: 'Recorded', repBadDate: 'Choose a valid date range.',
-    repMigrate: 'Convert 【persist】 tasks', repPreview: 'Preview history', repConfirm: 'Convert and add history',
-    repHelp: 'Check the dates and counts before converting. Completed tasks stay unchanged.',
-    repTotal: n => `${n} historical completions`, repSaved: n => `Added ${n} completions`,
-    dToday: 'Today', dOverdueN: n => `${n} days overdue`
-  },
   zh: {
     repLabel: '重复', repOnce: '一次性', repDaily: '每天', repInterval: '每 N 天', repWeekly: '每周',
     repDays: '间隔天数', repWeekday: '星期', repEnd: '结束日期（可选）', repFirst: '首次日期',
@@ -4243,6 +4230,7 @@ const I18N = {
     repDone: '完成今天', repSkip: '跳过今天', repHistory: '持续完成',
     repTitle: '持续性任务', repCount: n => `完成 ${n} 次`, repEnded: '已结束', repNext: d => `下次 ${d}`,
     repSkipped: '已跳过', repRecorded: '已记录完成', repBadDate: '请检查日期，结束日期不能早于首次日期。',
+    repNeedsDate: '持续性任务需要日期，不能移至未定日期。',
     repMigrate: '转换【persist】任务', repPreview: '预览补录', repConfirm: '确认转换并补录',
     repHelp: '先核对周期、日期与次数。已完成的任务保持原样。',
     repTotal: n => `共补录 ${n} 条`, repSaved: n => `已补录 ${n} 条完成记录`,
@@ -4593,13 +4581,14 @@ function normalizeRepeat(k) {
   if (Number.isFinite(k.repOf)) k.repOf = String(k.repOf);
   if (typeof k.repOf !== 'string' || !k.repOf.trim()) delete k.repOf;
   if (k.repOf || !validRepeat(k.rep)) delete k.rep;
-  if (k.repEnded !== true || k.repOf) delete k.repEnded;
+  if (k.repEnded !== true || !k.rep) delete k.repEnded;
   if (oneOff(k)) return;
   if (k.rep && !validDate(k.rep.end)) k.rep.end = '';
   k.rolls = 0;
   k.carried = '';
   if (k.repOf) { k.done = true; return; }
   if (k.done) k.repEnded = true;
+  if (!k.repEnded && !validDate(k.due)) k.due = TODAY();
   k.done = !!k.repEnded;
   k.doneAt = null;
 }
@@ -6347,7 +6336,7 @@ function migrationPlan(k) {
   if (!Number.isSafeInteger(count) || count < 0) count = 0;
   if (validDate(created)) count = Math.min(count, Math.max(0, dayDiff(created, due)));
   if (!validDate(shift(due, -count))) count = 0;
-  return { k, rep: inferRepeat(k.title, due), count, start: shift(due, -count), end };
+  return { k, due, rep: inferRepeat(k.title, due), count, start: shift(due, -count), end };
 }
 async function migratePersist() {
   const plan = legacyTasks().map(migrationPlan);
@@ -6360,13 +6349,13 @@ async function migratePersist() {
   const current = legacyTasks();
   if (current.length !== plan.length || plan.some(({k}, i) => k !== current[i])) return;
   const undoId = pushUndo('persist-migrate', true);
-  for (const { k, rep, count, start } of plan) {
+  for (const { k, due, rep, count, start } of plan) {
     for (let i = 0; i < count; i++) {
       const day = shift(start, i);
       S.tasks.push(repeatRecord(k, day, new Date(day+'T12:00:00').getTime()));
     }
-    k.rep = rep;
-    normalizeRepeat(k);
+    k.due = due;
+    setRepeat(k, rep);
   }
   S.meta.persistMigrated = 1;
   S.meta.persistMigratedAt = Date.now();
@@ -7030,8 +7019,8 @@ async function act(a, el) {
       return;
     }
     case 'tomorrow': {
-      const k = tById(id); if (!k || repeatReadOnly(k)) return;
-      if (k.rep) return advanceRepeat(k, false);
+      // 持续任务只通过 done / repeat-skip 明确选择完成或跳过。
+      const k = tById(id); if (!k || !oneOff(k)) return;
       clearUndo();
       k.due = shift(TODAY(), 1); k.rolls = (k.rolls||0) + 1; k.carried = null;
       save(); render(); toast(T('tPostponed'));
@@ -7248,7 +7237,7 @@ function bind() {
     if (document.documentElement.getAttribute('data-skin') === 'litho') window.__lithoFx = { type: 'added', id: nid };
     if (pid) { const p = projById(pid); if (p) p.updatedAt = Date.now(); }
     // 加到未来的任务，自动跳到「即将到来」，否则留在今天；晴空皮肤定位到新任务对应文件夹
-    const due = $('tDue').value || '';
+    const due = task.due;
     const t = TODAY();
     const prio = Number($('tPrio').value);
     ui.taskFilter = (due && due > t) ? 'upcoming' : 'today';
@@ -7909,6 +7898,12 @@ const lithoAfterRender = (() => {
       let changed = false;
       let msg = '';
       const dropDue = segBtn ? shift(TODAY(), segBtn.dataset.f === 'today' ? 0 : 1) : dgroup?.dataset.due;
+      if (src.rep && dropDue === '') {
+        e.preventDefault();
+        clearDragVisuals();
+        toast(T('repNeedsDate'), true);
+        return;
+      }
       if (src.rep?.end && dropDue && dropDue > src.rep.end) {
         clearDragVisuals();
         toast(T('repBadDate'), true);
@@ -9701,7 +9696,8 @@ function openGacha(demo=false) {
       const row=$('view').querySelector(`.item[data-task-id="${CSS.escape(k.id)}"]`);
       if (!row) { toast('未找到这项待办',true); return; }
       row.classList.add('gacha-hit');
-      row.querySelector('.chk')?.focus({preventScroll:true});
+      const action = row.querySelector('button.chk, .rep-actions .btn') || row.querySelector('button');
+      action?.focus({preventScroll:true});
       row.scrollIntoView({block:'center',inline:'nearest',behavior:motion.matches?'instant':'smooth'});
       setTimeout(()=>row.classList.remove('gacha-hit'),2600);
     });
