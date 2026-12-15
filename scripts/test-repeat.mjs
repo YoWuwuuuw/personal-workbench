@@ -18,6 +18,59 @@ async function testRepeat() {
   });
   const daily = () => ({ kind: 'daily', end: '' });
   storage.write = () => {};
+
+  const noon = day => new Date(day + 'T12:00:00').getTime();
+  const legacy = () => task('k1', '2026-12-14', {
+    title: '【persist】A', createdAt: noon('2026-12-01'), rolls: 2
+  });
+  const history = (id, day, offset = 0) => task(id, day, {
+    title: '【persist】A', repOf: 'k1', done: true, doneAt: noon(day) + offset
+  });
+  const migrated = prefix => ({
+    tasks: [
+      { ...legacy(), rolls: 0, rep: daily() },
+      history(prefix + '1', '2026-12-12'), history(prefix + '2', '2026-12-13')
+    ],
+    notes: [], projects: [], meta: { persistMigrated: 1 }
+  });
+  const merge = backup => { mergeBackup(backup); normalize(); };
+  const records = () => S.tasks.filter(k => k.repOf === 'k1');
+  const checkWeek = name => {
+    check(records().length === 2, name + '历史条数');
+    ui.weekOff = dayDiff(weekStart(today), weekStart('2026-12-12')) / 7;
+    check(vReview().includes('完成 2 次'), name + '周复盘');
+    ui.weekOff = 0;
+  };
+  const confirmMigration = async count => {
+    const pending = migratePersist();
+    check(find('.rep-preview b').textContent === String(count), '补录预览行');
+    check(find('.rep-preview + strong').textContent === T('repTotal', count), '补录总数');
+    click('.modal [data-r="1"]');
+    await pending;
+    check(find('#toasts .toast:last-child span').textContent === T('repSaved', count), '实际补录数');
+    check(tById('k1').rep?.kind === 'daily' && S.meta.persistMigrated, '确认转换定义');
+  };
+
+  loadState({ tasks: [legacy()] });
+  merge(migrated('a'));
+  await confirmMigration(0);
+  checkWeek('合并后补录');
+
+  loadState(migrated('b'));
+  merge(migrated('a'));
+  checkWeek('独立补录后合并');
+  merge({ ...blank(), tasks: [
+    history('extra', '2026-12-12', 1), history('duplicate', '2026-12-12', 1),
+    { ...history('other', '2026-12-12'), repOf: 'k2' }
+  ] });
+  check(records().length === 3 && tById('extra') && !tById('duplicate'), '保留毫秒差异，去除同批重复');
+  check(tById('other'), '保留同一时刻其他系列的完成记录');
+
+  loadState({ tasks: [legacy(), history('early', '2026-12-12', -3600000)] });
+  await confirmMigration(1);
+  check(records().some(k => k.doneAt === noon('2026-12-13')), '仅补录缺失的日期');
+  checkWeek('部分补录');
+
   loadState({ tasks: [
     task('empty', '', { title: '【persist】A' }),
     task('invalid', '2026-12-32', { title: '【persist】B' }),
