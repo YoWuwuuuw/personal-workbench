@@ -80,6 +80,22 @@ for (const k of db.tasks) {
   if (typeof k.done !== 'boolean') fail(`tasks: ${k.id} 的 done 不是布尔`);
   if (k.pid && !projectIds.has(k.pid)) fail(`tasks: ${k.id} 的 pid 指向不存在的项目（${k.pid}）`);
   if (!Number.isFinite(k.createdAt)) warn(`tasks: ${k.id} 的 createdAt 不是数字`);
+  // 持续任务是可选扩展。允许历史记录指向已删除或已改为一次性的定义。
+  if ('rep' in k) {
+    const r = k.rep;
+    const validKind = r?.kind === 'daily'
+      || (r?.kind === 'interval' && Number.isSafeInteger(r.n) && r.n > 0)
+      || (r?.kind === 'weekly' && Number.isInteger(r.wd) && r.wd >= 0 && r.wd <= 6);
+    const end = r?.end;
+    const validEnd = end === undefined || end === '' || (isStr(end) && DATE_RE.test(end)
+      && Number.isFinite(Date.parse(end)) && new Date(end).toISOString().slice(0, 10) === end);
+    if (!validKind || !validEnd || k.repOf || k.done !== !!k.repEnded || k.doneAt != null)
+      warn(`tasks: ${k.id} 的重复规则或状态异常`);
+  }
+  if ('repOf' in k && (!isStr(k.repOf) || !k.repOf.trim() || !k.done || !Number.isFinite(k.doneAt)))
+    warn(`tasks: ${k.id} 的持续完成记录异常`);
+  if ('repEnded' in k && (typeof k.repEnded !== 'boolean' || (k.repEnded && (!k.rep || !k.done))))
+    warn(`tasks: ${k.id} 的结束标记异常`);
 }
 
 for (const n of db.notes) {

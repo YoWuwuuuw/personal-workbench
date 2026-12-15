@@ -3934,6 +3934,33 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
   .gacha-stage[open],.gacha-sheet[open]{animation:gacha-fade .12s ease-out}
 }
 @keyframes gacha-fade{from{opacity:0}}
+/* 重复设置与周复盘 */
+.rep-fields{display:flex;flex-wrap:wrap;align-items:end;gap:10px;grid-column:1/-2;grid-row:2}
+:root[data-skin="almond"] #taskForm button[type="submit"]{grid-column:-2/-1;grid-row:2}
+:root[data-skin="almond"] #taskForm .f:has(#tPid){grid-column:4/-1}
+:root[data-skin="glassy"] #taskForm .rep-fields:has(#tRepEnd:enabled) .f > label{
+  position:static;clip:auto;overflow:visible;width:auto;height:auto;margin:0 0 4px;
+}
+:root[data-skin="glassy"] #taskForm:has(#tRepEnd:enabled) .rep-fields{flex-basis:65%;flex-grow:1}
+:root[data-skin="glassy"] #taskForm:has(#tRepEnd:enabled) button[type="submit"]{align-self:end}
+.rep-fields .f[hidden]{display:none}
+.rep-fields input[type=number]{width:88px;padding:9px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--text)}
+.rep-fields select{min-width:100px}
+.rep-fields input[type=date]{width:156px}
+.modal:has(.rep-fields){max-height:94vh;overflow:auto}
+.modal .rep-fields{margin-bottom:16px}
+.rep-actions{display:inline-flex;gap:5px;flex-wrap:wrap}
+.rep-actions .btn{font-size:12px;padding:5px 8px}
+.rep-line{display:flex;align-items:center;gap:12px;padding:9px 0}
+.rep-line + .rep-line{border-top:1px solid var(--line-soft)}
+.rep-line > span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.rep-preview{display:block;max-height:50vh;overflow:auto}
+:root[data-skin] .edition-list .pill.rep-badge{display:inline-flex}
+.rep-icon{color:var(--accent);font-size:18px;line-height:1.2}
+:root[data-skin] .item:has(.rep-badge) .it-main{flex-wrap:wrap}
+:root[data-skin] .item:has(.rep-badge) .it-title{flex-basis:130px}
+:root[data-skin] .item:has(.rep-badge) .it-meta{flex-shrink:1}
+:root[data-skin] .glassy-tl-act:has(.rep-actions){opacity:1}
 </style>
 </head>
 <body>
@@ -4191,12 +4218,22 @@ html:has(.gacha-stage[open]){overflow:hidden;scrollbar-gutter:auto}
 /* =========================================================
    personal-workbench · 单文件离线版
    数据写入所选目录
-   界面语言：仅中文（英文词典已移除，字典内置不联网）
+   界面语言：中文
    ========================================================= */
 
 /* ---------- i18n 字典（内置，无外部请求） ---------- */
 const I18N = {
   zh: {
+    repLabel: '重复', repOnce: '一次性', repDaily: '每天', repInterval: '每 N 天', repWeekly: '每周',
+    repDays: '间隔天数', repWeekday: '星期', repEnd: '结束日期（可选）', repFirst: '首次日期',
+    repEvery: n => `每 ${n} 天`, repOn: day => `每${day}`,
+    repDone: '完成今天', repSkip: '跳过今天', repHistory: '持续完成',
+    repTitle: '持续性任务', repCount: n => `完成 ${n} 次`, repEnded: '已结束', repNext: d => `下次 ${d}`,
+    repSkipped: '已跳过', repRecorded: '已记录完成', repBadDate: '请检查日期，结束日期不能早于首次日期。',
+    repNeedsDate: '持续性任务需要日期，不能移至未定日期。',
+    repMigrate: '转换【persist】任务', repPreview: '预览补录', repConfirm: '确认转换并补录',
+    repHelp: '先核对周期、日期与次数。已完成的任务保持原样。',
+    repTotal: n => `共补录 ${n} 条`, repSaved: n => `已补录 ${n} 条完成记录`,
     appName: 'personal-workbench', appTag: '单文件离线版',
     navWorkspace: '工作区', navFocus: '今日焦点', navTasks: '待办事项', navNotes: '灵感速记',
     navProjects: '项目跟进', navReview: '每周复盘', navBackup: '数据说明', navDraw: '抽卡',
@@ -4527,7 +4564,63 @@ function normalize() {
     k.prio = prio ? Math.min(4, Math.max(1, Math.round(prio))) : 3;
     if (!ids.has(k.pid)) k.pid = '';
     if (k.rolls === undefined) k.rolls = 0;
+    normalizeRepeat(k);
   });
+}
+/* 持续任务只有一个可推进的定义。完成记录即使失去定义也保留。 */
+const oneOff = k => !k.rep && !k.repOf && !k.repEnded;
+const repeatReadOnly = k => !!(k.repOf || k.repEnded);
+const validDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && ds(d+'T12:00:00') === d;
+const weekday = d => new Date(d+'T12:00:00').getDay();
+function validRepeat(r) {
+  return isRecord(r) && (r.kind === 'daily'
+    || (r.kind === 'interval' && Number.isSafeInteger(r.n) && r.n > 0)
+    || (r.kind === 'weekly' && Number.isInteger(r.wd) && r.wd >= 0 && r.wd <= 6));
+}
+function normalizeRepeat(k) {
+  if (Number.isFinite(k.repOf)) k.repOf = String(k.repOf);
+  if (typeof k.repOf !== 'string' || !k.repOf.trim()) delete k.repOf;
+  if (k.repOf || !validRepeat(k.rep)) delete k.rep;
+  if (k.repEnded !== true || !k.rep) delete k.repEnded;
+  if (oneOff(k)) return;
+  if (k.rep && !validDate(k.rep.end)) k.rep.end = '';
+  k.rolls = 0;
+  k.carried = '';
+  if (k.repOf) { k.done = true; return; }
+  if (k.done) k.repEnded = true;
+  if (!k.repEnded && !validDate(k.due)) k.due = TODAY();
+  k.done = !!k.repEnded;
+  k.doneAt = null;
+}
+function repeatLabel(r) {
+  return r.kind === 'interval' ? T('repEvery', r.n) : r.kind === 'weekly' ? T('repOn', WD[r.wd]) : T('repDaily');
+}
+function nextRepeat(k, today) {
+  const base = k.due > today ? k.due : today;
+  if (k.rep.kind === 'interval') return shift(today, k.rep.n);
+  if (k.rep.kind === 'weekly') return shift(base, (k.rep.wd - weekday(base) + 7) % 7 || 7);
+  return shift(base, 1);
+}
+function repeatRecord(k, due, now) {
+  return { id: uid(), title: k.title, prio: k.prio, due, done: true, pid: k.pid,
+    createdAt: now, doneAt: now, rolls: 0, carried: '', repOf: k.id, ...(k._s ? { _s: true } : {}) };
+}
+function advanceRepeat(k, skip) {
+  const now = Date.now(), today = ds(now), next = nextRepeat(k, today);
+  if (!validDate(next)) return toast(T('repBadDate'), true);
+  const undoId = pushUndo(skip ? 'repeat-skip' : 'repeat-done');
+  if (!skip) {
+    S.tasks.unshift(repeatRecord(k, k.due || today, now));
+    const project = projById(k.pid);
+    if (project) project.updatedAt = now;
+  }
+  if (k.rep.end && next > k.rep.end) {
+    k.done = true;
+    k.repEnded = true;
+  } else k.due = next;
+  save(true);
+  render({ quiet: true });
+  toast(T(skip ? 'repSkipped' : 'repRecorded') + ' · ' + (k.repEnded ? T('repEnded') : T('repNext', next)), false, { undoId });
 }
 function save(instant) { if (S) return storage.write(instant); }
 function updateSaveStatus(paused = false) {
@@ -4954,7 +5047,7 @@ function rollover() {
   if (S.meta.lastOpen === t) return 0;
   let n = 0;
   S.tasks.forEach(k => {
-    if (!k.done && k.due && k.due < t) { k.rolls = (k.rolls || 0) + 1; k.carried = t; n++; }
+    if (oneOff(k) && !k.done && k.due && k.due < t) { k.rolls = (k.rolls || 0) + 1; k.carried = t; n++; }
   });
   S.meta.lastOpen = t;
   save(true);
@@ -5046,6 +5139,7 @@ function selectTaskRow(row) {
 function taskDetail(k) {
   const p = projById(k.pid);
   const g = p && projProgress(p.id);
+  const edit = taskEditButton(k);
   if (skinIs('vermilion')) {
     const seal = Array.from(p?.name || '今日').slice(0,2).join('');
     const due = !k.due ? T('noDue') : k.due < TODAY() ? T('dOverdueN', -dayDiff(TODAY(), k.due)) : human(k.due)+'截止';
@@ -5054,7 +5148,7 @@ function taskDetail(k) {
       <h2 data-detail-title>${esc(k.title)}</h2>
       <div class="edition-meta">
         <span>${k.done ? '已完成' : due}</span> / ${PRIO[k.prio].n}${k.rolls ? ' / '+T('rollsPill',k.rolls) : ''}
-        <button class="ico-btn" data-act="edit-task" data-id="${esc(k.id)}" title="编辑任务">${I.edit}</button>
+        ${edit}
       </div>
       ${p ? `<p><strong>项目下一步</strong>　${esc(p.next || '尚未填写')}<button class="ico-btn" data-act="edit-proj" data-id="${esc(p.id)}" title="编辑项目">${I.edit}</button></p>` : ''}
       <div class="edition-land" aria-hidden="true"><b></b><b></b><b></b><i></i><i></i><i></i><span>${esc(seal)}</span></div>`;
@@ -5064,7 +5158,7 @@ function taskDetail(k) {
     <div><small>截止日期</small>${esc(k.due || T('noDue'))}</div>
     <div><small>优先级</small><b>P${k.prio} · ${PRIO[k.prio].n}</b></div>
     ${g ? `<div><small>项目进度　${g.done} / ${g.total}</small><progress value="${g.pct}" max="100"></progress></div>` : ''}
-    <button class="ico-btn" data-act="edit-task" data-id="${esc(k.id)}" title="编辑任务">${I.edit}</button>`;
+    ${edit}`;
 }
 
 // 控件和可编辑标题仍沿用原来的事件处理；选择本身不重建列表。
@@ -5292,7 +5386,7 @@ function renderNudge() {
 
 /* ---------- 今日焦点条 ---------- */
 function renderFocus() {
-  const od = overdue(), st = stuck();
+  const od = ui.view === 'review' ? overdue().filter(oneOff) : overdue(), st = stuck();
   // 非焦点页：只显示一条紧凑提醒，避免重复占据大块版面
   if (ui.view !== 'focus') {
     const next = (!od.length && !st.length) ? '' : `<div class="mini-alert">
@@ -5314,8 +5408,8 @@ function renderFocus() {
     <div class="ft"><b>${esc(k.title)}</b>
       <span>${T('fTask')}${k.pid ? ` · <b style="color:var(--accent-dark);display:inline">${esc(projName(k.pid))}</b>` : ''} · ${T('fDue', esc(k.due))} · <strong style="color:var(--danger)">${T('fOverdue', -dayDiff(TODAY(), k.due))}</strong>${k.rolls ? ` · ${T('fRolled', k.rolls)}` : ''}</span></div>
     <div class="fa"><span class="pill ${esc(PRIO[k.prio].c)}">${PRIO[k.prio].n}</span>
-      <button class="btn btn-sm" data-act="done" data-id="${esc(k.id)}">${I.check}${T('btnDone')}</button>
-      <button class="btn btn-sm" data-act="tomorrow" data-id="${esc(k.id)}">${I.fwd}${T('btnPostpone')}</button></div></div>`));
+      ${k.rep ? repeatBadge(k) + repeatActions(k) : `<button class="btn btn-sm" data-act="done" data-id="${esc(k.id)}">${I.check}${T('btnDone')}</button>
+      <button class="btn btn-sm" data-act="tomorrow" data-id="${esc(k.id)}">${I.fwd}${T('btnPostpone')}</button>`}</div></div>`));
   st.forEach(p => { const g = projProgress(p.id);
     rows.push(`<div class="frow"><span class="dot"></span>
     <div class="ft"><b>${esc(p.name)}</b>
@@ -5327,7 +5421,7 @@ function renderFocus() {
     <div class="focus-h">${I.alert}<h2>${T('focusTitle')}</h2>
       <div class="sp">
         <span class="pill red">${T('focusPill', od.length, st.length)}</span>
-        ${od.length ? `<button class="btn btn-sm" data-act="roll-all">${I.fwd}${T('rollAll')}</button>` : ''}
+        ${od.some(oneOff) ? `<button class="btn btn-sm" data-act="roll-all">${I.fwd}${T('rollAll')}</button>` : ''}
       </div></div>
     <div class="focus-b">${rows.join('')}</div></div>`;
 }
@@ -5524,7 +5618,7 @@ function glassyUpcomingTimeline(up) {
       </div>
       <div class="glassy-tl-items">${ks.map(k => {
         const pn = k.pid ? projName(k.pid) : '';
-        const metaParts = [pn, PRIO[k.prio].n].filter(Boolean).join(' · ');
+        const metaParts = [pn, PRIO[k.prio].n, k.rep && repeatLabel(k.rep)].filter(Boolean).join(' · ');
         return `<div class="glassy-tl-row pr${esc(k.prio)}" data-task-id="${esc(k.id)}">
           <div class="glassy-tl-info">
             <div class="glassy-tl-title-row">
@@ -5534,8 +5628,8 @@ function glassyUpcomingTimeline(up) {
             <div class="glassy-tl-sub">${pn ? I.proj : I.focus}<span>${esc(metaParts)}</span></div>
           </div>
           <div class="glassy-tl-act">
-            <button class="ico-btn" data-act="toggle" data-id="${esc(k.id)}" title="${esc(T('ttComplete'))}" aria-label="${esc(T('ttComplete'))}">${I.check}</button>
-            <button class="ico-btn" data-act="tomorrow" data-id="${esc(k.id)}" title="${esc(T('ttPostpone'))}">${I.fwd}</button>
+            ${k.rep ? repeatActions(k) : `<button class="ico-btn" data-act="toggle" data-id="${esc(k.id)}" title="${esc(T('ttComplete'))}" aria-label="${esc(T('ttComplete'))}">${I.check}</button>
+            <button class="ico-btn" data-act="tomorrow" data-id="${esc(k.id)}" title="${esc(T('ttPostpone'))}">${I.fwd}</button>`}
             <button class="ico-btn" data-act="edit-task" data-id="${esc(k.id)}" title="${esc(T('ttEdit'))}">${I.edit}</button>
             <button class="ico-btn red" data-act="del-task" data-id="${esc(k.id)}" title="${esc(T('ttDelete'))}">${I.trash}</button>
           </div>
@@ -5591,25 +5685,41 @@ function vFocus() {
 }
 
 /* --- 待办 --- */
+function taskEditButton(k) {
+  return repeatReadOnly(k) ? '' : `<button class="ico-btn" data-act="edit-task" data-id="${esc(k.id)}" title="${esc(T('ttEdit'))}">${I.edit}</button>`;
+}
+function repeatBadge(k) {
+  if (oneOff(k)) return '';
+  const text = k.repOf ? T('repHistory') : k.repEnded ? T('repEnded') : repeatLabel(k.rep);
+  return `<span class="pill teal rep-badge">${esc(text)}</span>`;
+}
+function repeatActions(k) {
+  return `<span class="rep-actions"><button class="btn btn-primary btn-sm" data-act="done" data-id="${esc(k.id)}">${T('repDone')}</button>
+    <button class="btn btn-sm" data-act="repeat-skip" data-id="${esc(k.id)}">${T('repSkip')}</button></span>`;
+}
 function taskRow(k, layout) {
   const od = !k.done && k.due && k.due < TODAY();
   const pn = k.pid ? projName(k.pid) : '';
   const selectable = layout === 'board' || layout === 'edition';
-  const attrs = selectable ? ` data-task="${esc(k.id)}" role="group" tabindex="0" aria-label="${esc(k.title)}" aria-keyshortcuts="F2"${k.id === ui.selectedTask ? ' aria-current="true"' : ''}` : '';
+  const locked = repeatReadOnly(k);
+  const attrs = selectable ? ` data-task="${esc(k.id)}" role="group" tabindex="0" aria-label="${esc(k.title)}"${locked ? '' : ' aria-keyshortcuts="F2"'}${k.id === ui.selectedTask ? ' aria-current="true"' : ''}` : '';
   return `<div class="item pr${esc(k.prio)}${esc(od?' od':'')}${esc(k.done?' done':'')}" data-task-id="${esc(k.id)}"${attrs}>
-    <button class="chk${esc(k.done?' on':'')}" data-act="toggle" data-id="${esc(k.id)}" aria-label="${esc(T('ttComplete'))}">${I.check}</button>
-    <div class="it-main"><div class="it-title" data-inline-id="${esc(k.id)}">${esc(k.title)}</div>
+    ${locked ? `<span class="chk on" aria-hidden="true">${I.check}</span>` : k.rep ? '<span class="rep-icon" aria-hidden="true">↻</span>'
+      : `<button class="chk${esc(k.done?' on':'')}" data-act="toggle" data-id="${esc(k.id)}" aria-label="${esc(T('ttComplete'))}">${I.check}</button>`}
+    <div class="it-main"><div class="it-title"${locked ? '' : ` data-inline-id="${esc(k.id)}"`}>${esc(k.title)}</div>
       <div class="it-meta">
         ${selectable ? `<span class="task-rank">${layout === 'edition' && k.done ? '完成' : 'P'+k.prio}</span>` : ''}
         <span class="pill ${esc(PRIO[k.prio].c)}">${PRIO[k.prio].n}</span>
-        <span class="pill ${esc(od?'red':(k.done?'gray':'cyan'))}">${k.done ? T('doneAt', k.doneAt?clock(k.doneAt):'') : human(k.due)}</span>
+        ${repeatBadge(k)}
+        ${k.repEnded ? '' : `<span class="pill ${esc(od?'red':(k.done?'gray':'cyan'))}">${k.done ? T('doneAt', k.doneAt?clock(k.doneAt):'') : human(k.due)}</span>`}
         ${pn && !selectable ? `<button class="pill proj-link" data-act="filter-proj" data-id="${esc(k.pid)}" title="${esc(T('filterByProj'))}">${I.proj}${esc(pn)}</button>` : ''}
         ${k.rolls ? `<span class="pill warn">${T('rollsPill', k.rolls)}</span>` : ''}
         ${k.carried === TODAY() && !k.done ? `<span class="pill gray">${T('carriedPill')}</span>` : ''}
+        ${k.rep && !locked ? repeatActions(k) : ''}
       </div></div>
     <div class="it-act">
-      ${!k.done ? `<button class="ico-btn" data-act="tomorrow" data-id="${esc(k.id)}" title="${esc(T('ttPostpone'))}">${I.fwd}</button>` : ''}
-      <button class="ico-btn" data-act="edit-task" data-id="${esc(k.id)}" title="${esc(T('ttEdit'))}">${I.edit}</button>
+      ${!k.done && !k.rep ? `<button class="ico-btn" data-act="tomorrow" data-id="${esc(k.id)}" title="${esc(T('ttPostpone'))}">${I.fwd}</button>` : ''}
+      ${taskEditButton(k)}
       <button class="ico-btn red" data-act="del-task" data-id="${esc(k.id)}" title="${esc(T('ttDelete'))}">${I.trash}</button>
     </div></div>`;
 }
@@ -5866,14 +5976,67 @@ function glassyFlatGrouped(arr, activeGroup) {
   return blocks.join('');
 }
 
+function repeatFields(prefix, r) {
+  const options = [['','repOnce'], ['daily','repDaily'], ['interval','repInterval'], ['weekly','repWeekly']];
+  return `<div class="rep-fields">
+    <div class="f"><label for="${prefix}Kind">${T('repLabel')}</label><select id="${prefix}Kind">
+      ${options.map(([v,key]) => `<option value="${v}"${r?.kind === v ? ' selected' : ''}>${T(key)}</option>`).join('')}
+    </select></div>
+    <div class="f" hidden><label for="${prefix}Days">${T('repDays')}</label>
+      <input id="${prefix}Days" type="number" min="1" step="1" required value="${r?.kind === 'interval' ? r.n : 3}"></div>
+    <div class="f" hidden><label for="${prefix}Weekday">${T('repWeekday')}</label><select id="${prefix}Weekday">
+      ${WD.map((day,i) => `<option value="${i}">${day}</option>`).join('')}
+    </select></div>
+    <div class="f" hidden><label for="${prefix}End">${T('repEnd')}</label>
+      <input id="${prefix}End" type="date" value="${esc(r?.end || '')}"></div>
+  </div>`;
+}
+function bindRepeat(prefix, due, r) {
+  const kind = $(prefix+'Kind'), days = $(prefix+'Days'), wd = $(prefix+'Weekday'), end = $(prefix+'End');
+  if (r?.kind === 'weekly') {
+    wd.value = r.wd;
+    wd.dataset.fixed = '1';
+  }
+  wd.onchange = () => { wd.dataset.fixed = '1'; };
+  function sync() {
+    for (const [field, show] of [[days,kind.value === 'interval'],[wd,kind.value === 'weekly'],[end,!!kind.value]]) {
+      field.disabled = field.parentElement.hidden = !show;
+    }
+    if (!wd.dataset.fixed) wd.value = weekday(due.value || TODAY());
+    end.min = due.value || TODAY();
+    due.labels[0].textContent = T(kind.value ? 'repFirst' : 'lblDue');
+  }
+  kind.onchange = due.oninput = sync;
+  sync();
+  return () => {
+    if (!kind.value) return null;
+    if (!days.reportValidity() || !end.reportValidity()) return false;
+    const rep = { kind: kind.value, end: end.value };
+    if (rep.kind === 'interval') rep.n = Number(days.value);
+    if (rep.kind === 'weekly') rep.wd = Number(wd.value);
+    if (!validRepeat(rep) || !validDate(nextRepeat({ rep, due: due.value }, TODAY())) ||
+        (rep.end && (!validDate(rep.end) || rep.end < (due.value || TODAY())))) {
+      toast(T('repBadDate'), true);
+      return false;
+    }
+    return rep;
+  };
+}
+function setRepeat(k, rep) {
+  if (!rep) { delete k.rep; return; }
+  k.rep = rep;
+  k.due ||= TODAY();
+  k.done = false;
+  normalizeRepeat(k);
+}
 function vTasks() {
   const t = TODAY(), f = ui.taskFilter;
-  const od = overdue().length, up = upcoming(), sd = someday();
+  const late = overdue(), od = late.length, up = upcoming(), sd = someday();
   let pf = ui.projFilter;
 
   let arr, grouped = false, emptyTxt = T('emptyDefault');
   if (f === 'today') { arr = todayList(); emptyTxt = T('emptyToday'); }
-  else if (f === 'overdue') { arr = overdue(); emptyTxt = T('emptyOverdue'); }
+  else if (f === 'overdue') { arr = late; emptyTxt = T('emptyOverdue'); }
   else if (f === 'upcoming') { arr = up.concat(sd); grouped = true; emptyTxt = T('emptyUpcoming'); }
   else if (f === 'done') { arr = S.tasks.filter(k => k.done).sort(compareTasks); emptyTxt = T('emptyDone'); }
   else { arr = S.tasks.slice().sort(compareTasks); }
@@ -5905,7 +6068,7 @@ function vTasks() {
     emptyTxt = T('emptyDefault');
   }
   const intro = head(board ? '项目看板' : T('tasksHead'), board ? '' : T('tasksSub'),
-    od ? `<button class="btn btn-danger" data-act="roll-all">${I.fwd}${T('rollAllOverdue')}</button>` : '')
+    late.some(oneOff) ? `<button class="btn btn-danger" data-act="roll-all">${I.fwd}${T('rollAllOverdue')}</button>` : '')
   + `<div class="card"><div class="card-h">${I.plus}<h2>${T('addOneTask')}</h2>
       <span class="hint">${T('addTaskHint')}</span></div><div class="card-b">
       <form id="taskForm">
@@ -5921,6 +6084,7 @@ function vTasks() {
             <option value="">${T('optNoProj')}</option>
             ${S.projects.map(p => `<option value="${esc(p.id)}"${pf===p.id?' selected':''}>${esc(p.name)}${p.status==='done'?(LANG==='en'?' (completed)':'（已完成）'):''}</option>`).join('')}
           </select></div>
+          ${repeatFields('tRep')}
           <button class="btn btn-primary" type="submit">${I.plus}${T('btnAdd')}</button>
         </div></form></div></div>`;
   if (board) return intro + taskBoard(arr, segs, pf ? T('emptyProjFilter') : emptyTxt);
@@ -6016,7 +6180,8 @@ function projTasksBlock(p) {
     ${show.length ? `<div class="pt-list">${show.map(k => {
       const od = k.due && k.due < TODAY();
       return `<div class="pt-i">
-        <button class="pt-chk" data-act="toggle" data-id="${esc(k.id)}" title="${esc(T('ttComplete'))}">${I.check}</button>
+        <button class="pt-chk" data-act="toggle" data-id="${esc(k.id)}" title="${esc(T(k.rep ? 'repDone' : 'ttComplete'))}">${I.check}</button>
+        ${repeatBadge(k)}
         <span class="pt-n">${esc(k.title)}</span>
         <span class="pt-d${esc(od?' od':'')}">${human(k.due)}</span></div>`;
     }).join('')}${more > 0 ? `<button class="pt-more" data-act="filter-proj" data-id="${esc(p.id)}">${T('ptMore', more)}</button>` : ''}</div>`
@@ -6051,16 +6216,39 @@ function vProjects() {
 }
 
 /* --- 复盘 --- */
+function repeatReview(inWeek, label) {
+  const groups = new Map(), today = TODAY();
+  for (const k of S.tasks) {
+    if (oneOff(k)) continue;
+    const id = k.repOf || k.id;
+    if (!groups.has(id)) groups.set(id, { title: k.title, count: 0 });
+    const group = groups.get(id);
+    if (k.repOf) {
+      if (k.doneAt && inWeek(k.doneAt)) group.count++;
+    } else group.task = k;
+  }
+  if (!groups.size) return '';
+  return `<div class="card rep-review"><div class="card-h">${I.task}<h2>${T('repTitle')}</h2>
+    <span class="hint">${label}</span></div><div class="card-b">
+    ${Array.from(groups.values(), ({task, title, count}) => {
+      const ended = !task || task.repEnded;
+      const late = !ended && task.due && task.due < today;
+      const status = ended ? T('repEnded') : task.due > today ? T('repNext', task.due) : human(task.due || today);
+      return `<div class="rep-line"><span>${esc(task?.title || title)}</span><b>${T('repCount', count)}</b>
+        <span class="pill ${ended ? 'gray' : late ? 'red' : 'teal'}">${esc(status)}</span></div>`;
+    }).join('')}</div></div>`;
+}
 function vReview() {
   const off = ui.weekOff, ws = weekStart(TODAY(), off), we = shift(ws, 6);
   const inWeek = ts => { const d = ds(new Date(ts)); return d >= ws && d <= we; };
-  const doneArr = S.tasks.filter(k => k.done && k.doneAt && inWeek(k.doneAt));
-  const created = S.tasks.filter(k => k.createdAt && inWeek(k.createdAt)).length;
+  const ordinary = S.tasks.filter(oneOff);
+  const doneArr = ordinary.filter(k => k.done && k.doneAt && inWeek(k.doneAt));
+  const created = ordinary.filter(k => k.createdAt && inWeek(k.createdAt)).length;
   const notesN = S.notes.filter(n => inWeek(n.createdAt)).length;
   const dist = { 1:0, 2:0, 3:0, 4:0 };
   doneArr.forEach(k => dist[k.prio] = (dist[k.prio]||0) + 1);
   const mx = Math.max(1, ...Object.values(dist));
-  const od = overdue(), st = stuck();
+  const od = overdue().filter(oneOff), st = stuck();
   const label = off === 0 ? T('wThis') : off === -1 ? T('wLast') : T('wThat', ws.slice(5));
   const days = {};
   doneArr.forEach(k => { const d = ds(new Date(k.doneAt)); days[d] = (days[d]||0)+1; });
@@ -6111,20 +6299,76 @@ function vReview() {
       <div style="margin-top:14px;font-size:12.5px;color:var(--text-2)">
         ${doneArr.length ? T('rateLine', ratePct, bestDay ? bestDay[0].slice(5).replace('-','/') : '', bestDay ? bestDay[1] : 0) : T('noDoneThisWeek')}
       </div></div></div>`
+  + repeatReview(inWeek, label)
   + (isGlassy && effortCard ? `<div class="glassy-review-grid">${prioCard}${effortCard}</div>` : (prioCard + effortCard))
   + `<div class="card"><div class="card-h">${I.alert}<h2>${T('blockSummary')}</h2>
       <div class="sp"><span class="pill ${esc((od.length+st.length)?'red':'teal')}">${T('blockUnit', od.length + st.length)}</span></div></div>
       <div class="card-b">${(od.length || st.length) ? `
         ${st.map(p => { const g = projProgress(p.id);
-          return `<div class="blk"><b>${esc(p.name)}</b> · ${T('blkProjStuck')}<span>${esc(p.blocker||T('fNoReason'))}</span>${p.next?`<br><span style="color:var(--text-3)">${T('blkNextStep')}${esc(p.next)}</span>`:''}${g.total?`<br><span style="color:var(--text-3)">${T('blkLinked', g.done, g.total, g.od.length)}</span>`:''}</div>`; }).join('')}
+          return `<div class="blk"><b>${esc(p.name)}</b> · ${T('blkProjStuck')}<span>${esc(p.blocker||T('fNoReason'))}</span>${p.next?`<br><span style="color:var(--text-3)">${T('blkNextStep')}${esc(p.next)}</span>`:''}${g.total?`<br><span style="color:var(--text-3)">${T('blkLinked', g.done, g.total, g.od.filter(oneOff).length)}</span>`:''}</div>`; }).join('')}
         ${od.map(k => `<div class="blk"><b>${esc(k.title)}</b>${k.pid?` <span class="pill teal" style="font-size:10px">${esc(projName(k.pid))}</span>`:''} · ${T('blkTaskOverdue')} <span>${T('blkDays', -dayDiff(TODAY(),k.due))}</span>${k.rolls?T('blkRolls', k.rolls):''}</div>`).join('')}`
         : emptyBox(T('noBlockers'),'ok')}</div></div>`;
 }
 
 /* --- 数据说明 --- */
+function legacyTasks() {
+  return S.meta.persistMigrated ? [] : S.tasks.filter(k => !k.done && oneOff(k) && k.title.includes('【persist】'));
+}
+function inferRepeat(title, due) {
+  const daily = { kind: 'daily', end: '' };
+  if (/每日|每天/.test(title)) return daily;
+  const numbers = title.match(/每([^天周]*?)天/)?.[1].match(/\d+/g);
+  if (numbers) {
+    const n = Number(numbers.at(-1));
+    if (Number.isSafeInteger(n) && n > 0 && validDate(shift(due,n))) return { kind: 'interval', n, end: '' };
+  }
+  if (title.includes('每周')) {
+    const day = title.match(/每周\s*([日天一二三四五六])/);
+    const wd = day ? '日一二三四五六'.indexOf(day[1].replace('天','日')) : weekday(due);
+    return { kind: 'weekly', wd, end: '' };
+  }
+  return daily;
+}
+function migrationPlan(k) {
+  const due = validDate(k.due) ? k.due : TODAY();
+  const created = Number.isFinite(k.createdAt) ? ds(k.createdAt) : '', end = shift(due, -1);
+  let count = Number(k.rolls);
+  if (!Number.isSafeInteger(count) || count < 0) count = 0;
+  if (validDate(created)) count = Math.min(count, Math.max(0, dayDiff(created, due)));
+  if (!validDate(shift(due, -count))) count = 0;
+  return { k, due, rep: inferRepeat(k.title, due), count, start: shift(due, -count), end };
+}
+async function migratePersist() {
+  const plan = legacyTasks().map(migrationPlan);
+  if (!plan.length) return;
+  const total = plan.reduce((sum, row) => sum + row.count, 0);
+  const rows = plan.map(({k, rep, count, start, end}) =>
+    `<span class="rep-line"><span>${esc(k.title)} · ${esc(repeatLabel(rep))}<br>${count ? start+' – '+end : '—'}</span><b>${count}</b></span>`).join('');
+  const preview = `<span class="rep-preview">${rows}</span><strong>${T('repTotal', total)}</strong>`;
+  if (!await confirmBox(T('repMigrate'), preview, T('repConfirm'))) return;
+  const current = legacyTasks();
+  if (current.length !== plan.length || plan.some(({k}, i) => k !== current[i])) return;
+  const undoId = pushUndo('persist-migrate', true);
+  for (const { k, due, rep, count, start } of plan) {
+    for (let i = 0; i < count; i++) {
+      const day = shift(start, i);
+      S.tasks.push(repeatRecord(k, day, new Date(day+'T12:00:00').getTime()));
+    }
+    k.due = due;
+    setRepeat(k, rep);
+  }
+  S.meta.persistMigrated = 1;
+  S.meta.persistMigratedAt = Date.now();
+  save(true);
+  render();
+  toast(T('repSaved', total), false, { undoId });
+}
 function vBackup() {
   const backedAt = backupTime();
   return head(T('backupHead'), T('localBackupSub'))
+  + (legacyTasks().length ? `<div class="card"><div class="card-h">${I.task}<h2>${T('repMigrate')}</h2>
+      <div class="sp"><button class="btn btn-primary" data-act="persist-migrate">${T('repPreview')}</button></div></div>
+      <div class="card-b">${T('repHelp')}</div></div>` : '')
   + `<div class="card"><div class="card-h">${I.db}<h2>${T('bkTitle')}</h2>
       <div class="sp"></div></div>
       <div class="card-b">
@@ -6270,6 +6514,11 @@ function importJSON() {
         mergeBackup(d);
       }
       normalize();
+      // 合并时仍允许当前目录里尚未转换的旧任务单独预览。
+      if (d.meta?.persistMigrated && !S.meta.persistMigrated && (mode === 'replace' || !legacyTasks().length)) {
+        S.meta.persistMigrated = 1;
+        S.meta.persistMigratedAt = d.meta.persistMigratedAt;
+      }
       S.meta.sample = false;
       S.meta.itemsAtExport = total();
       if (mode === 'merge') storage.syncBackupItems(total());
@@ -6332,7 +6581,7 @@ function startInlineEdit(titleEl, restore) {
   if (!titleEl || titleEl.classList.contains('editing')) return;
   const id = titleEl.dataset.inlineId;
   const k = tById(id);
-  if (!k) return;
+  if (!k || repeatReadOnly(k)) return;
   if (activeInlineEdit && activeInlineEdit.commit) activeInlineEdit.commit();
 
   const inp = document.createElement('input');
@@ -6611,7 +6860,7 @@ function patchTaskToggle(k) {
   // 3) 同步右上角「逾期全部顺延」按钮
   const topAct = view.querySelector('.topbar-act');
   if (topAct) {
-    const odN = overdue().length;
+    const odN = overdue().some(oneOff);
     const hasRoll = !!topAct.querySelector('[data-act="roll-all"]');
     if (odN && !hasRoll) topAct.innerHTML = `<button class="btn btn-danger" data-act="roll-all">${I.fwd}${T('rollAllOverdue')}</button>`;
     else if (!odN && hasRoll) topAct.innerHTML = '';
@@ -6749,8 +6998,10 @@ async function act(a, el) {
     case 'tag': ui.tagFilter = el.dataset.t; ui.view = 'notes'; render(); return;
     case 'week': ui.weekOff = el.dataset.d === '0' ? 0 : ui.weekOff + Number(el.dataset.d); if (ui.weekOff > 0) ui.weekOff = 0; render(); return;
 
-    case 'toggle': case 'done': {
-      const k = tById(id); if (!k) return;
+    case 'toggle': case 'done': case 'repeat-skip': {
+      const k = tById(id); if (!k || repeatReadOnly(k)) return;
+      if (k.rep) return advanceRepeat(k, a === 'repeat-skip');
+      if (a === 'repeat-skip') return;
       clearUndo();
       k.done = a === 'done' ? true : !k.done;
       k.doneAt = k.done ? Date.now() : null;
@@ -6768,14 +7019,15 @@ async function act(a, el) {
       return;
     }
     case 'tomorrow': {
-      const k = tById(id); if (!k) return;
+      // 持续任务只通过 done / repeat-skip 明确选择完成或跳过。
+      const k = tById(id); if (!k || !oneOff(k)) return;
       clearUndo();
       k.due = shift(TODAY(), 1); k.rolls = (k.rolls||0) + 1; k.carried = null;
       save(); render(); toast(T('tPostponed'));
       return;
     }
     case 'roll-all': {
-      const od = overdue(); if (!od.length) return;
+      const od = overdue().filter(oneOff); if (!od.length) return;
       if (!await confirmBox(T('mRollTitle'), T('mRollBody', od.length, shift(TODAY(),1)), T('mRollOk'))) return;
       const undoId = pushUndo('roll-all');
       const tm = shift(TODAY(), 1);
@@ -6819,6 +7071,7 @@ async function act(a, el) {
       return;
     }
     case 'edit-proj': { openProjEdit(id); return; }
+    case 'persist-migrate': return migratePersist();
     case 'export-json': { exportJSON(); return; }
     case 'import-json': { importJSON(); return; }
     case 'nudge-later': { ui.nudgeHidden = true; render(); return; }
@@ -6845,7 +7098,7 @@ async function act(a, el) {
 
 /* --- 任务编辑弹层 --- */
 function openTaskEdit(id) {
-  const k = tById(id); if (!k) return;
+  const k = tById(id); if (!k || repeatReadOnly(k)) return;
   const m = document.createElement('div');
   m.className = 'mask';
   m.innerHTML = `<div class="modal" style="max-width:470px"><h3>${T('mEditTask')}</h3>
@@ -6854,23 +7107,29 @@ function openTaskEdit(id) {
       <div class="f grow"><label>${T('lblPrio')}</label><select id="et_prio">
         ${Object.entries(PRIO).map(([v,p]) => `<option value="${esc(v)}"${Number(k.prio)===Number(v)?' selected':''}>${p.n}${LANG==='en'?` (${p.s})`:`（${p.s}）`}</option>`).join('')}
       </select></div>
-      <div class="f grow"><label>${T('lblDue')}</label><input type="date" id="et_due" value="${esc(k.due || '')}"></div>
+      <div class="f grow"><label for="et_due">${T('lblDue')}</label><input type="date" id="et_due" value="${esc(k.due || '')}"></div>
     </div>
     <div class="f" style="margin-bottom:18px"><label>${T('lblLinkProj')}</label><select id="et_pid">
       <option value="">${T('optNoProj')}</option>
       ${S.projects.map(p => `<option value="${esc(p.id)}"${k.pid===p.id?' selected':''}>${esc(p.name)}${p.status==='done'?(LANG==='en'?' (completed)':'（已完成）'):''}</option>`).join('')}
     </select></div>
+    ${repeatFields('etRep', k.rep)}
     <div class="ma"><button class="btn" data-r="0">${T('cancel')}</button><button class="btn btn-primary" data-r="1">${I.save}${T('save')}</button></div></div>`;
+  document.body.appendChild(m);
+  const readRepeat = bindRepeat('etRep', $('et_due'), k.rep);
   m.addEventListener('click', e => {
     if (e.target === m) return m.remove();
     const b = e.target.closest('[data-r]'); if (!b) return;
     if (b.dataset.r === '1') {
       const t = m.querySelector('#et_title').value.trim();
       if (!t) { toast(T('tNeedTitle'), true); return; }
+      const rep = readRepeat();
+      if (rep === false) return;
       clearUndo();
       k.title = t;
       k.prio = Number(m.querySelector('#et_prio').value);
       k.due = m.querySelector('#et_due').value || '';
+      setRepeat(k, rep);
       const np = m.querySelector('#et_pid').value;
       if (np !== k.pid) { [k.pid, np].forEach(x => { const p = projById(x); if (p) p.updatedAt = Date.now(); }); }
       k.pid = np;
@@ -6878,7 +7137,6 @@ function openTaskEdit(id) {
     }
     m.remove(); render();
   });
-  document.body.appendChild(m);
   setTimeout(() => { const i = m.querySelector('#et_title'); if (i) { i.focus(); i.select(); } }, 30);
 }
 
@@ -6963,18 +7221,23 @@ function bind() {
     });
   }
   const tf = $('taskForm');
+  const readRepeat = tf && bindRepeat('tRep', $('tDue'));
   if (tf) tf.onsubmit = e => {
     e.preventDefault();
     const v = $('tTitle').value.trim();
     if (!v) { toast(T('tNeedContent'), true); return; }
     const pid = $('tPid') ? $('tPid').value : '';
+    const rep = readRepeat();
+    if (rep === false) return;
     const nid = uid();
     clearUndo();
-    S.tasks.unshift({ id: nid, title: v, prio: Number($('tPrio').value), due: $('tDue').value || '', done: false, pid: pid, createdAt: Date.now(), doneAt: null, rolls: 0 });
+    const task = { id: nid, title: v, prio: Number($('tPrio').value), due: $('tDue').value || '', done: false, pid, createdAt: Date.now(), doneAt: null, rolls: 0 };
+    setRepeat(task, rep);
+    S.tasks.unshift(task);
     if (document.documentElement.getAttribute('data-skin') === 'litho') window.__lithoFx = { type: 'added', id: nid };
     if (pid) { const p = projById(pid); if (p) p.updatedAt = Date.now(); }
     // 加到未来的任务，自动跳到「即将到来」，否则留在今天；晴空皮肤定位到新任务对应文件夹
-    const due = $('tDue').value || '';
+    const due = task.due;
     const t = TODAY();
     const prio = Number($('tPrio').value);
     ui.taskFilter = (due && due > t) ? 'upcoming' : 'today';
@@ -7119,7 +7382,7 @@ function openCmdPalette() {
     skins.filter(x => x.label.toLowerCase().includes(q)).forEach(x => out.push(x));
     modes.filter(x => x.label.toLowerCase().includes(q)).forEach(x => out.push(x));
 
-    S.tasks.filter(k => k.title.toLowerCase().includes(q)).slice(0, 12).forEach(k => out.push({
+    S.tasks.filter(k => !repeatReadOnly(k) && k.title.toLowerCase().includes(q)).slice(0, 12).forEach(k => out.push({
       grp: '任务', icon: k.done ? 'ok' : 'task', label: k.title,
       sub: k.done ? '已完成 · 回车编辑' : `${human(k.due)} · 回车完成`,
       run: () => { if (k.done) openTaskEdit(k.id); else act('done', { dataset: { id: k.id } }); }
@@ -7440,10 +7703,13 @@ const SKINS = { litho: '石印 Litho', notion: 'Notion', claude: 'Claude',
         ui.selectedTask = '';
         if (ui.view === 'tasks' && (skins.includes('almond') || skins.includes('glassy'))) {
           // 切换版式时保留录入中的草稿。
-          const fields = ['tTitle', 'tPrio', 'tDue', 'tPid'];
+          const fields = ['tTitle', 'tPrio', 'tDue', 'tPid', 'tRepKind', 'tRepDays', 'tRepWeekday', 'tRepEnd'];
+          const fixed = $('tRepWeekday')?.dataset.fixed;
           const values = fields.map(id => $(id)?.value ?? '');
           render();
           fields.forEach((id, i) => { if ($(id)) $(id).value = values[i]; });
+          if (fixed) $('tRepWeekday').dataset.fixed = fixed;
+          $('tRepKind').onchange();
         } else if ((ui.view === 'focus' && (skins.includes('vermilion') || skins.includes('glassy'))) || (ui.view === 'review' && skins.includes('glassy'))) render();
         else {
           if (skins.includes('almond') || skins.includes('vermilion')) renderNav();
@@ -7571,7 +7837,7 @@ const lithoAfterRender = (() => {
       if (!isLitho() || e.button !== 0) return;
       if (e.target.closest('button, input, textarea, select, a, .editing')) return;
       const row = e.target.closest('.item[data-task-id]');
-      if (row) row.setAttribute('draggable', 'true');
+      if (row && row.querySelector('[data-inline-id]')) row.setAttribute('draggable', 'true');
     });
     viewEl.addEventListener('dragstart', e => {
       if (!isLitho()) return;
@@ -7625,12 +7891,24 @@ const lithoAfterRender = (() => {
     viewEl.addEventListener('drop', e => {
       if (!dragId || !isLitho() || !S) return;
       const src = tById(dragId);
-      if (!src) { clearDragVisuals(); return; }
+      if (!src || repeatReadOnly(src)) { clearDragVisuals(); return; }
       const segBtn = e.target.closest('.seg button[data-f="today"], .seg button[data-f="upcoming"]');
       const row = e.target.closest('.item[data-task-id]');
       const dgroup = e.target.closest('.dgroup[data-due]');
       let changed = false;
       let msg = '';
+      const dropDue = segBtn ? shift(TODAY(), segBtn.dataset.f === 'today' ? 0 : 1) : dgroup?.dataset.due;
+      if (src.rep && dropDue === '') {
+        e.preventDefault();
+        clearDragVisuals();
+        toast(T('repNeedsDate'), true);
+        return;
+      }
+      if (src.rep?.end && dropDue && dropDue > src.rep.end) {
+        clearDragVisuals();
+        toast(T('repBadDate'), true);
+        return;
+      }
 
       if (segBtn) {
         e.preventDefault();
@@ -7639,7 +7917,7 @@ const lithoAfterRender = (() => {
         if (src.due !== targetDue) {
           clearUndo();
           src.due = targetDue;
-          src.carried = null;
+          src.carried = src.rep ? '' : null;
           changed = true;
           msg = f === 'today' ? '已移至今天' : '已移至明天';
         }
@@ -7655,7 +7933,7 @@ const lithoAfterRender = (() => {
           S.tasks.splice(insertIdx, 0, moved);
           if (dgroup && typeof dgroup.dataset.due === 'string' && moved.due !== dgroup.dataset.due) {
             moved.due = dgroup.dataset.due;
-            moved.carried = null;
+            moved.carried = moved.rep ? '' : null;
             msg = moved.due ? `已移至 ${human(moved.due)}` : '已移至未定日期';
           } else {
             msg = '已调整顺序';
@@ -7668,7 +7946,7 @@ const lithoAfterRender = (() => {
         if (src.due !== targetDue) {
           clearUndo();
           src.due = targetDue;
-          src.carried = null;
+          src.carried = src.rep ? '' : null;
           changed = true;
           msg = targetDue ? `已移至 ${human(targetDue)}` : '已移至未定日期';
         }
@@ -9418,7 +9696,8 @@ function openGacha(demo=false) {
       const row=$('view').querySelector(`.item[data-task-id="${CSS.escape(k.id)}"]`);
       if (!row) { toast('未找到这项待办',true); return; }
       row.classList.add('gacha-hit');
-      row.querySelector('.chk')?.focus({preventScroll:true});
+      const action = row.querySelector('button.chk, .rep-actions .btn') || row.querySelector('button');
+      action?.focus({preventScroll:true});
       row.scrollIntoView({block:'center',inline:'nearest',behavior:motion.matches?'instant':'smooth'});
       setTimeout(()=>row.classList.remove('gacha-hit'),2600);
     });
