@@ -6353,8 +6353,10 @@ async function migratePersist() {
   }
   const plan = legacy.map(k => migrationPlan(k, completed));
   const total = plan.reduce((sum, row) => sum + row.days.length, 0);
-  const rows = plan.map(({k, rep, days}) =>
-    `<span class="rep-line"><span>${esc(k.title)} · ${esc(repeatLabel(rep))}<br>${days.length ? days[0]+' – '+days.at(-1) : '—'}</span><b>${days.length}</b></span>`).join('');
+  const rows = plan.map(({k, rep, days}) => {
+    const range = days.length > 1 ? days[0] + ' – ' + days.at(-1) : (days[0] || '—');
+    return `<span class="rep-line"><span>${esc(k.title)} · ${esc(repeatLabel(rep))}<br>${range}</span><b>${days.length}</b></span>`;
+  }).join('');
   const preview = `<span class="rep-preview">${rows}</span><strong>${T('repTotal', total)}</strong>`;
   if (!await confirmBox(T('repMigrate'), preview, T('repConfirm'))) return;
   const current = legacyTasks();
@@ -6483,7 +6485,7 @@ function mergeBackup(data) {
   }
 
   const existingProjectIds = new Set(S.projects.map(p => p.id));
-  const stamps = new Set(S.tasks.map(repeatStamp));
+  const stamps = new Set(S.tasks.map(repeatStamp).filter(Boolean));
   for (const [table, field] of [['tasks', 'title'], ['notes', 'text']]) {
     const ids = new Set(S[table].map(row => row.id));
     const labels = new Set(S[table].map(row => row[field]));

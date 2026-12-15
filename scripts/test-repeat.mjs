@@ -36,10 +36,13 @@ async function testRepeat() {
   const merge = backup => { mergeBackup(backup); normalize(); };
   const records = () => S.tasks.filter(k => k.repOf === 'k1');
   const checkWeek = name => {
-    check(records().length === 2, name + '历史条数');
-    ui.weekOff = dayDiff(weekStart(today), weekStart('2026-12-12')) / 7;
-    check(vReview().includes('完成 2 次'), name + '周复盘');
-    ui.weekOff = 0;
+    try {
+      check(records().length === 2, name + '历史条数');
+      ui.weekOff = dayDiff(weekStart(today), weekStart('2026-12-12')) / 7;
+      check(vReview().includes('完成 2 次'), name + '周复盘');
+    } finally {
+      ui.weekOff = 0;
+    }
   };
   const confirmMigration = async count => {
     const pending = migratePersist();
