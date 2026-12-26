@@ -20,6 +20,120 @@ async function testRepeat() {
   storage.write = () => {};
 
   const noon = day => new Date(day + 'T12:00:00').getTime();
+  const merge = backup => { mergeBackup(backup); normalize(); };
+  const action = (name, id = 'r') => act(name, { dataset: { id } });
+  const yesterday = shift(today, -1);
+  const interval = { kind: 'interval', n: 3, end: '' };
+  const weekly = { kind: 'weekly', wd: weekday(today), end: '' };
+  const series = (due, rep = daily()) => task('r', due, { rep });
+  const log = () => S.tasks.filter(k => k.repOf === 'r');
+  const undoLast = () => check(performUndo(undoStack.at(-1).id), '撤销');
+  window.__wbTheme.setSkin('notion');
+  Object.assign(ui, { view: 'tasks', taskFilter: 'today' });
+  for (const [rep, from, to] of [
+    [daily(), -1, 0], [daily(), -3, -2], [daily(), 0, 1], [daily(), 1, 2],
+    [interval, -1, 2], [interval, -3, 0], [interval, -8, -5], [interval, 5, 8],
+    [weekly, -1, 0], [weekly, -7, 0], [weekly, -14, -7], [weekly, 0, 7],
+    [{ ...weekly, wd: weekday(yesterday) }, -1, 6]
+  ]) {
+    for (const op of ['done', 'repeat-skip']) {
+      const due = shift(today, from), name = [rep.kind, from, op].join(' ');
+      loadState({ tasks: [series(due, { ...rep })] });
+      await action(op);
+      const k = tById('r');
+      check(k.due === shift(today, to) && !k.done && k.doneAt === null, name + ' 下一期');
+      check(overdue().includes(k) === (to < 0) && todayList().includes(k) === (to <= 0)
+        && upcoming().includes(k) === (to > 0), name + ' 筛选');
+      check(log().length === Number(op === 'done'), name + ' 完成次数');
+      if (op === 'done') {
+        const record = log()[0];
+        check(record.due === due && ds(record.doneAt) === (from < 0 ? due : today)
+          && ds(record.createdAt) === today, name + ' 结算日');
+        check(todayList().includes(record) === (from >= 0), name + ' 今日完成');
+      }
+      undoLast();
+      check(tById('r').due === due && !log().length, name + ' 撤销还原');
+    }
+  }
+
+  loadState({ tasks: [series(shift(today, -2), { ...daily(), end: today })] });
+  await action('repeat-skip');
+  await action('toggle');
+  check(tById('r').due === today && !overdue().length && log().length === 1, '逐期追到今天');
+  const csv = csvTables(S)[0][1];
+  check(csv.includes(today + 'T00:00:00Z,' + yesterday + 'T00:00:00Z,,TRUE,r'), 'CSV 创建日与原计划日');
+  const backup = unpackBackup(packBackup(S, 'test'));
+  loadState(backup);
+  merge({ ...blank(), tasks: [{ ...log()[0], id: 'alias' }] });
+  check(log().length === 1 && ds(log()[0].doneAt) === yesterday, '逾期历史还原、合并去重');
+  await action('done');
+  check(tById('r').repEnded && !tById('r').doneAt && log().length === 2
+    && todayList().length === 1 && S.tasks.slice().sort(compareTasks)[0].due === today, '末次完成与排序');
+  await action('toggle', log()[0].id);
+  await action('repeat-skip');
+  check(log().length === 2 && log()[0].done, '历史和结束定义只读');
+  undoLast();
+  await action('repeat-skip');
+  check(tById('r').repEnded && log().length === 1 && !todayList().length, '撤销后跳过末次');
+  const deleting = action('del-task');
+  click('.modal [data-r="1"]');
+  await deleting;
+  check(!tById('r') && log().length === 1, '删除定义保留历史');
+  undoLast();
+  check(tById('r').repEnded && log().length === 1, '恢复结束定义');
+
+  const old = task('old', yesterday, { repOf: 'r', done: true, doneAt: noon(today) });
+  loadState({ tasks: [old, series(tomorrow), task('late', yesterday)], meta: { lastOpen: yesterday } });
+  check(rollover() === 1 && rollover() === 0 && tById('late').due === yesterday, '跨天只累计一次性顺延');
+  check(old.doneAt === noon(today) && todayList().includes(old) && log().length === 1, '旧记录沿用原完成日');
+  await action('tomorrow', 'late');
+  check(tById('late').due === tomorrow && !tById('late').doneAt, '一次性顺延不结算');
+
+  // 页面停留到周一零点，先确认草稿不被定时刷新清除，再检查跨周统计。
+  const RealDate = Date;
+  let now = new RealDate('2026-03-08T23:59:59.997').getTime();
+  window.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now; }
+  };
+  try {
+    const sunday = TODAY();
+    loadState({ tasks: [series(sunday), task('once', sunday)] });
+    render();
+    $('tTitle').value = '草稿';
+    $('tTitle').dispatchEvent(new Event('input', { bubbles: true }));
+    now += 10;
+    refreshCalendar();
+    check($('tTitle').value === '草稿', '跨天保留草稿');
+    $('tTitle').value = '';
+    refreshCalendar();
+    check($('tDue')?.value === TODAY() && overdue().length === 2, '跨天刷新');
+    await action('toggle', 'once');
+    check(ds(tById('once').doneAt) === sunday && !find('#view [data-task-id="once"]'), '逾期一次性移出今日');
+    await action('toggle', 'once');
+    check(tById('once').doneAt === null && overdue().length === 2, '重开恢复逾期');
+    await action('repeat-skip', 'once');
+    check(!tById('once').done && tById('once').due === sunday, '一次性不能跳过');
+    await action('done', 'once');
+    await action('done');
+    check(ds(log()[0].doneAt) === sunday && log()[0].doneAt % 1000 === 7, '跨午夜保留毫秒');
+    for (const off of [0, -1]) {
+      ui.weekOff = off;
+      const view = document.createElement('div');
+      view.innerHTML = vReview();
+      check(view.querySelector('.stat .n').textContent === String(-off)
+        && view.textContent.includes(T('repCount', -off)), '跨周统计 ' + off);
+    }
+    for (const due of ['', TODAY(), shift(TODAY(), 2)]) {
+      loadState({ tasks: [task('once', due)] });
+      await action('done', 'once');
+      check(tById('once').doneAt === now, '非逾期一次性保留实际时间');
+    }
+  } finally {
+    window.Date = RealDate;
+    ui.weekOff = 0;
+  }
+
   const legacy = () => task('k1', '2026-12-14', {
     title: '【persist】A', createdAt: noon('2026-12-01'), rolls: 2
   });
@@ -33,7 +147,6 @@ async function testRepeat() {
     ],
     notes: [], projects: [], meta: { persistMigrated: 1 }
   });
-  const merge = backup => { mergeBackup(backup); normalize(); };
   const records = () => S.tasks.filter(k => k.repOf === 'k1');
   const checkWeek = name => {
     try {
@@ -106,6 +219,12 @@ async function testRepeat() {
     find('.dgroup[data-due=""] ' + target).dispatchEvent(drag('drop'));
     check(tById('empty').due === shift(today, 2), '禁止拖入未定日期 ' + target);
   }
+  const drag = type => new DragEvent(type, { bubbles: true, cancelable: true });
+  find('.item[data-task-id="empty"]').dispatchEvent(drag('dragstart'));
+  find('.seg button[data-f="today"]').dispatchEvent(drag('drop'));
+  check(tById('empty').due === today && tById('empty').rep.kind === 'daily', '拖拽改期保留规则');
+  await action('repeat-skip', 'empty');
+  check(tById('empty').due === tomorrow, '改期后从新计划日推进');
 
   window.__wbTheme.setSkin('glassy');
   click('[data-act="glassy-group"][data-g="due"]');
