@@ -4227,7 +4227,7 @@ const I18N = {
     repLabel: '重复', repOnce: '一次性', repDaily: '每天', repInterval: '每 N 天', repWeekly: '每周',
     repDays: '间隔天数', repWeekday: '星期', repEnd: '结束日期（可选）', repFirst: '首次日期',
     repEvery: n => `每 ${n} 天`, repOn: day => `每${day}`,
-    repDone: '完成今天', repSkip: '跳过今天', repHistory: '持续完成',
+    repDone: '完成本次', repSkip: '跳过本次', repHistory: '持续完成',
     repTitle: '持续性任务', repCount: n => `完成 ${n} 次`, repEnded: '已结束', repNext: d => `下次 ${d}`,
     repSkipped: '已跳过', repRecorded: '已记录完成', repBadDate: '请检查日期，结束日期不能早于首次日期。',
     repNeedsDate: '持续性任务需要日期，不能移至未定日期。',
@@ -4595,22 +4595,29 @@ function normalizeRepeat(k) {
 function repeatLabel(r) {
   return r.kind === 'interval' ? T('repEvery', r.n) : r.kind === 'weekly' ? T('repOn', WD[r.wd]) : T('repDaily');
 }
-function nextRepeat(k, today) {
-  const base = k.due > today ? k.due : today;
-  if (k.rep.kind === 'interval') return shift(today, k.rep.n);
-  if (k.rep.kind === 'weekly') return shift(base, (k.rep.wd - weekday(base) + 7) % 7 || 7);
-  return shift(base, 1);
+// 只推进当前一期，不能越过尚未处理的计划日（包括今天）。
+function nextRepeat({ due, rep }) {
+  if (rep.kind === 'weekly') return shift(due, (rep.wd - weekday(due) + 7) % 7 || 7);
+  return shift(due, rep.kind === 'interval' ? rep.n : 1);
+}
+function completionTime(due, now) {
+  if (!validDate(due) || due >= ds(now)) return now;
+  // 保留本地时分秒和毫秒，按日历回填，避免跨夏令时按 24 小时相减。
+  const d = new Date(now);
+  const [year, month, day] = due.split('-').map(Number);
+  d.setFullYear(year, month - 1, day);
+  return ds(d) === due ? d.getTime() : new Date(due + 'T12:00:00').getTime();
 }
 function repeatRecord(k, due, now) {
   return { id: uid(), title: k.title, prio: k.prio, due, done: true, pid: k.pid,
-    createdAt: now, doneAt: now, rolls: 0, carried: '', repOf: k.id, ...(k._s ? { _s: true } : {}) };
+    createdAt: now, doneAt: completionTime(due, now), rolls: 0, carried: '', repOf: k.id, ...(k._s ? { _s: true } : {}) };
 }
 function advanceRepeat(k, skip) {
-  const now = Date.now(), today = ds(now), next = nextRepeat(k, today);
-  if (!validDate(next)) return toast(T('repBadDate'), true);
+  const now = Date.now(), next = nextRepeat(k);
+  if (!validDate(next) || next <= k.due) return toast(T('repBadDate'), true);
   const undoId = pushUndo(skip ? 'repeat-skip' : 'repeat-done');
   if (!skip) {
-    S.tasks.unshift(repeatRecord(k, k.due || today, now));
+    S.tasks.unshift(repeatRecord(k, k.due, now));
     const project = projById(k.pid);
     if (project) project.updatedAt = now;
   }
@@ -5262,7 +5269,9 @@ window.addEventListener('resize', () => {
   });
 });
 
+let renderedDay = '';
 function render(opts) {
+  renderedDay = TODAY();
   const quiet = !!(opts && opts.quiet);
   const prevGliders = glassyCaptureGliders();
   if (_quietAnimRaf1) { cancelAnimationFrame(_quietAnimRaf1); _quietAnimRaf1 = 0; }
@@ -5296,6 +5305,10 @@ function render(opts) {
   const v = { focus: vFocus, tasks: vTasks, notes: vNotes, projects: vProjects, review: vReview, backup: vBackup }[ui.view];
   $('view').innerHTML = v();
   bind();
+  // 记下初始值，跨天刷新不能清掉草稿（包括切换皮肤时恢复的输入）。
+  for (const field of document.querySelectorAll('form input, form textarea, form select')) {
+    field.dataset.initial = field.value;
+  }
   glassyPlayGliders(prevGliders);
   if (quiet) {
     _quietAnimRaf1 = requestAnimationFrame(() => {
@@ -6014,7 +6027,7 @@ function bindRepeat(prefix, due, r) {
     const rep = { kind: kind.value, end: end.value };
     if (rep.kind === 'interval') rep.n = Number(days.value);
     if (rep.kind === 'weekly') rep.wd = Number(wd.value);
-    if (!validRepeat(rep) || !validDate(nextRepeat({ rep, due: due.value }, TODAY())) ||
+    if (!validRepeat(rep) || !validDate(nextRepeat({ rep, due: due.value || TODAY() })) ||
         (rep.end && (!validDate(rep.end) || rep.end < (due.value || TODAY())))) {
       toast(T('repBadDate'), true);
       return false;
@@ -6801,7 +6814,9 @@ function patchTaskToggle(k) {
     if (g === 'due' && k.due && k.due < t) return false;
   } else {
     if (skinIs('almond') || skinIs('vermilion') || skinIs('litho')) return false;
-    const staysInTab = ui.taskFilter === 'all' || (ui.taskFilter === 'today' && (!k.due || k.due <= t));
+    // 逾期补记会移出今日清单，重开时也要刷新逾期计数。
+    if (k.due && k.due < t) return false;
+    const staysInTab = ui.taskFilter === 'all' || (ui.taskFilter === 'today' && (!k.due || k.due === t));
     if (!staysInTab) return false;
   }
 
@@ -7023,10 +7038,10 @@ async function act(a, el) {
     case 'toggle': case 'done': case 'repeat-skip': {
       const k = tById(id); if (!k || repeatReadOnly(k)) return;
       if (k.rep) return advanceRepeat(k, a === 'repeat-skip');
-      if (a === 'repeat-skip') return;
+      if (a === 'repeat-skip' || (a === 'done' && k.done)) return;
       clearUndo();
       k.done = a === 'done' ? true : !k.done;
-      k.doneAt = k.done ? Date.now() : null;
+      k.doneAt = k.done ? completionTime(k.due, Date.now()) : null;
       if (k.pid) { const p = projById(k.pid); if (p) p.updatedAt = Date.now(); }
       if (k.done && document.documentElement.getAttribute('data-skin') === 'litho') window.__lithoFx = { type: 'done', id: k.id };
       save();
@@ -7617,7 +7632,15 @@ window.addEventListener('beforeunload', e => {
     e.returnValue = true;
   }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
+// 跨午夜只刷新视图，避免闲置标签页自动写回旧数据。
+function refreshCalendar() {
+  if (!S || !renderedDay || document.hidden || renderedDay === TODAY()) return;
+  if (activeInlineEdit || document.querySelector('.mask, .cmd-mask, dialog[open], input:focus, textarea:focus, select:focus')) return;
+  if (Array.from(document.querySelectorAll('form [data-initial]:not(:disabled)')).some(el => el.value !== el.dataset.initial)) return;
+  render({ quiet: true });
+}
+setInterval(refreshCalendar, 30000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); else refreshCalendar(); });
 
 function startWorkbench() {
   const rolled = rollover();
