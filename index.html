@@ -4254,12 +4254,12 @@ const I18N = {
     focusClearPill: '没有逾期，也没有卡住的项目',
     focusClearText: '清空了。按优先级往下推「待办事项」就行。',
     focusPill: (od, st) => `逾期 ${od} · 卡住 ${st}`,
-    rollAll: '全部顺延到明天',
+    rollAll: '全部顺延 1 天',
     fTask: '待办', fDue: d => `原定 ${d}`, fOverdue: n => `逾期 ${n} 天`,
     fRolled: n => `已顺延 ${n} 次`,
     fProjBlocked: '项目卡住', fNoReason: '未写原因', fNextStep: '下一步：',
     fLinked: (d, t) => `关联待办 ${d}/${t}`,
-    btnDone: '完成', btnPostpone: '顺延', btnSeeTasks: '看待办', btnHandle: '去处理',
+    btnDone: '完成', btnPostpone: '顺延 1 天', btnSeeTasks: '看待办', btnHandle: '去处理',
     pillBlocked: '卡住了',
     miniAlert: (od, st) => `今天有 <b>${od}</b> 件逾期${st ? ` 和 <b>${st}</b> 个卡住的项目` : ''}还没处理`,
     miniGo: '去看看',
@@ -4276,7 +4276,7 @@ const I18N = {
 
     tasksHead: '待办事项',
     tasksSub: '填任务、选轻重缓急、填截止日期，做完打勾。逾期的会标红，未来的排在「即将到来」。',
-    rollAllOverdue: '逾期全部顺延到明天',
+    rollAllOverdue: '逾期全部顺延 1 天',
     addOneTask: '加一条任务', addTaskHint: '可以挂到某个项目下，项目卡上会显示进度',
     lblWhat: '要做什么', phWhat: '例如：把方案的结论页写完',
     lblPrio: '轻重缓急', lblDue: '截止日期',
@@ -4291,7 +4291,7 @@ const I18N = {
     emptyDefault: '这里还是空的。', emptyProjFilter: '这个项目在当前筛选下没有任务。',
     doneAt: t => `已完成 ${t}`, rollsPill: n => `顺延 ${n} 次`,
     carriedPill: '昨日未完成 · 已带到今天',
-    ttPostpone: '顺延到明天', ttEdit: '编辑', ttDelete: '删除', ttComplete: '完成',
+    ttPostpone: '截止日期顺延 1 天，无截止日期时设为明天', ttEdit: '编辑', ttDelete: '删除', ttComplete: '完成',
 
     notesHead: '灵感速记',
     notesSub: (n, t) => `随手记想法，打上标签方便回头找。共 ${n} 条${t ? ` · ${t} 个标签` : ''}`,
@@ -4380,9 +4380,9 @@ const I18N = {
     tToday: t => `今天 ${t}`, tYesterday: t => `昨天 ${t}`,
 
     cancel: '取消', confirm: '确定', save: '保存', del: '删除',
-    mRollTitle: '顺延到明天',
-    mRollBody: (n, d) => `把 ${n} 条逾期任务的截止日期统一改成明天（${d}）？每条会记一次顺延次数。`,
-    mRollOk: '全部顺延',
+    mRollTitle: '批量顺延 1 天',
+    mRollBody: n => `将 ${n} 条逾期的一次性任务按各自的截止日期顺延 1 天？每条计一次顺延。逾期多天的任务仍会逾期，可再次顺延。`,
+    mRollOk: '全部顺延 1 天',
     mDelTaskTitle: '删除任务', mDelTaskBody: t => `确定删掉「${t}」？删了找不回来。`,
     mDelNoteTitle: '删除灵感', mDelNoteBody: '确定删掉这条记录？',
     mDelProjTitle: '删除项目', mDelProjBody: n => `确定删掉项目「${n}」？`,
@@ -4407,7 +4407,7 @@ const I18N = {
     tCompleted: t => `已完成：${t}`,
     tProjCleared: p => `「${p}」的待办全清了`,
     tProjProgress: (p, d, t) => `已完成 · ${p} ${d}/${t}`,
-    tPostponed: '已顺延到明天', tPostponedN: n => `${n} 条已顺延到明天`,
+    tPostponed: '已顺延 1 天', tPostponedN: n => `${n} 条任务已各顺延 1 天`,
     tDeleted: '已删除', tSaved: '已保存', tNoted: '已记下',
     undo: '撤销', tUndone: '已撤销',
     tProjAdded: '项目已添加，可以往下面挂待办了',
@@ -4571,6 +4571,11 @@ function normalize() {
 const oneOff = k => !k.rep && !k.repOf && !k.repEnded;
 const repeatReadOnly = k => !!(k.repOf || k.repEnded);
 const validDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && ds(d+'T12:00:00') === d;
+function postponeOneOff(k) {
+  k.due = shift(validDate(k.due) ? k.due : TODAY(), 1);
+  k.rolls = (k.rolls || 0) + 1;
+  k.carried = null;
+}
 const weekday = d => new Date(d+'T12:00:00').getDay();
 function validRepeat(r) {
   return isRecord(r) && (r.kind === 'daily'
@@ -7059,16 +7064,15 @@ async function act(a, el) {
       // 持续任务只通过 done / repeat-skip 明确选择完成或跳过。
       const k = tById(id); if (!k || !oneOff(k)) return;
       clearUndo();
-      k.due = shift(TODAY(), 1); k.rolls = (k.rolls||0) + 1; k.carried = null;
+      postponeOneOff(k);
       save(); render(); toast(T('tPostponed'));
       return;
     }
     case 'roll-all': {
       const od = overdue().filter(oneOff); if (!od.length) return;
-      if (!await confirmBox(T('mRollTitle'), T('mRollBody', od.length, shift(TODAY(),1)), T('mRollOk'))) return;
+      if (!await confirmBox(T('mRollTitle'), T('mRollBody', od.length), T('mRollOk'))) return;
       const undoId = pushUndo('roll-all');
-      const tm = shift(TODAY(), 1);
-      od.forEach(k => { k.due = tm; k.rolls = (k.rolls||0)+1; k.carried = null; });
+      od.forEach(postponeOneOff);
       save(true); render(); toast(T('tPostponedN', od.length), false, { undoId });
       return;
     }

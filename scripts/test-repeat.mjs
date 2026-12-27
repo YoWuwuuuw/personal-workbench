@@ -87,7 +87,51 @@ async function testRepeat() {
   check(rollover() === 1 && rollover() === 0 && tById('late').due === yesterday, '跨天只累计一次性顺延');
   check(old.doneAt === noon(today) && todayList().includes(old) && log().length === 1, '旧记录沿用原完成日');
   await action('tomorrow', 'late');
-  check(tById('late').due === tomorrow && !tById('late').doneAt, '一次性顺延不结算');
+  check(tById('late').due === today && !tById('late').doneAt && tById('late').rolls === 2
+    && tById('late').carried === null, '昨天到期的任务顺延到今天，不结算');
+
+  const threeDaysAgo = shift(today, -3);
+  loadState({ tasks: [task('once', threeDaysAgo)] });
+  for (let step = 1; step <= 3; step++) {
+    await action('tomorrow', 'once');
+    const k = tById('once');
+    check(k.due === shift(threeDaysAgo, step) && k.rolls === step
+      && overdue().includes(k) === (step < 3), '一次性连续顺延 ' + step);
+  }
+  for (const [due, expected] of [
+    [today, tomorrow], [tomorrow, shift(today, 2)], ['', tomorrow], ['2025-02-30', tomorrow]
+  ]) {
+    loadState({ tasks: [task('once', due)] });
+    await action('tomorrow', 'once');
+    check(tById('once').due === expected && tById('once').rolls === 1, '一次性顺延 ' + (due || '无截止日期'));
+  }
+
+  loadState({ tasks: [
+    task('early', threeDaysAgo, { rolls: 4, carried: today }), task('late', yesterday, { carried: today }),
+    task('today', today), task('future', tomorrow), task('empty', ''),
+    task('finished', yesterday, { done: true, doneAt: noon(yesterday) }), series(yesterday), old
+  ] });
+  const rollAll = async (confirm = true) => {
+    const pending = action('roll-all');
+    click(confirm ? '.modal [data-r="1"]' : '.modal [data-r="0"]');
+    await pending;
+  };
+  const beforeRoll = JSON.stringify(S.tasks);
+  const untouched = JSON.stringify(S.tasks.slice(2));
+  await rollAll(false);
+  check(JSON.stringify(S.tasks) === beforeRoll && !undoStack.length, '取消批量顺延不修改任务或新增撤销记录');
+  await rollAll();
+  const early = tById('early'), late = tById('late');
+  check(early.due === shift(today, -2) && early.rolls === 5 && early.carried === null
+    && late.due === today && late.rolls === 1 && late.carried === null, '批量顺延按各自截止日期推进');
+  check(JSON.stringify(S.tasks.slice(2)) === untouched, '批量只处理逾期一次性任务');
+  const afterRoll = JSON.stringify(S.tasks);
+  await rollAll();
+  check(early.due === yesterday && early.rolls === 6 && late.due === today && late.rolls === 1, '再次批量只顺延仍逾期的任务');
+  undoLast();
+  check(JSON.stringify(S.tasks) === afterRoll, '撤销第二次批量顺延');
+  undoLast();
+  check(JSON.stringify(S.tasks) === beforeRoll, '撤销第一次批量顺延');
 
   // 页面停留到周一零点，先确认草稿不被定时刷新清除，再检查跨周统计。
   const RealDate = Date;
