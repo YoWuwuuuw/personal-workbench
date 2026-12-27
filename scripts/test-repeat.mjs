@@ -100,6 +100,20 @@ async function testRepeat() {
     const sunday = TODAY();
     loadState({ tasks: [series(sunday), task('once', sunday)] });
     render();
+    const change = (id, value) => {
+      $(id).value = value;
+      $(id).dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    change('tRepKind', 'interval');
+    change('tRepDays', '5');
+    change('tRepKind', 'weekly');
+    change('tRepWeekday', '2');
+    change('tRepEnd', shift(sunday, 7));
+    change('tRepKind', '');
+    for (const id of ['tRepDays', 'tRepWeekday', 'tRepEnd']) {
+      const field = $(id);
+      check(field.disabled && field.parentElement.hidden && field.value !== field.dataset.initial, '切回一次性保留禁用字段值 ' + id);
+    }
     $('tTitle').value = '草稿';
     $('tTitle').dispatchEvent(new Event('input', { bubbles: true }));
     now += 10;
@@ -107,7 +121,7 @@ async function testRepeat() {
     check($('tTitle').value === '草稿', '跨天保留草稿');
     $('tTitle').value = '';
     refreshCalendar();
-    check($('tDue')?.value === TODAY() && overdue().length === 2, '跨天刷新');
+    check($('tDue')?.value === TODAY() && overdue().length === 2, '禁用的重复字段不阻断跨天刷新');
     await action('toggle', 'once');
     check(ds(tById('once').doneAt) === sunday && !find('#view [data-task-id="once"]'), '逾期一次性移出今日');
     await action('toggle', 'once');

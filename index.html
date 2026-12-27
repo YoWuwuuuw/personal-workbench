@@ -7636,7 +7636,7 @@ window.addEventListener('beforeunload', e => {
 function refreshCalendar() {
   if (!S || !renderedDay || document.hidden || renderedDay === TODAY()) return;
   if (activeInlineEdit || document.querySelector('.mask, .cmd-mask, dialog[open], input:focus, textarea:focus, select:focus')) return;
-  if (Array.from(document.querySelectorAll('form [data-initial]')).some(el => el.value !== el.dataset.initial)) return;
+  if (Array.from(document.querySelectorAll('form [data-initial]:not(:disabled)')).some(el => el.value !== el.dataset.initial)) return;
   render({ quiet: true });
 }
 setInterval(refreshCalendar, 30000);
